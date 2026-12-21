@@ -175,6 +175,7 @@ public class ModConfigs {
     private static final ModConfigSpec.DoubleValue SMALL_WATER_WHEEL_FIXED_STRESS;
     private static final ModConfigSpec.DoubleValue LARGE_WATER_WHEEL_FIXED_STRESS;
     private static final ModConfigSpec.BooleanValue ENABLE_CREATE_BACKTANK_REFILL;
+    private static final ModConfigSpec.BooleanValue REFILL_BACKTANKS_IN_CONTAINERS;
     private static final ModConfigSpec.DoubleValue BACKTANK_AIR_PERCENT_PER_INTERVAL;
     private static final ModConfigSpec.DoubleValue BACKTANK_AIR_FLAT_PER_INTERVAL;
 
@@ -650,6 +651,11 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.enableCreateBacktankRefill")
                 .define("enableCreateBacktankRefill", true);
 
+        REFILL_BACKTANKS_IN_CONTAINERS = BUILDER
+                .comment("同时为背包与容器内的背罐充气（默认 true；支持机械动力储物 FXNT 背包含穿戴/打开状态、精妙背包、机械动力可穿戴工具箱、潜影盒、收纳袋及所有 NeoForge 容器背包）")
+                .translation("infinity_essence.configuration.refillBacktanksInContainers")
+                .define("refillBacktanksInContainers", true);
+
         BACKTANK_AIR_PERCENT_PER_INTERVAL = BUILDER
                 .comment("每周期回复背罐最大气量上限的比例（默认 0.10 即 10%，含扩容附魔动态计算上限）")
                 .translation("infinity_essence.configuration.backtankAirPercentPerInterval")
@@ -749,6 +755,7 @@ public class ModConfigs {
     public static double smallWaterWheelFixedStress = 1024.0;
     public static double largeWaterWheelFixedStress = 2048.0;
     public static boolean enableCreateBacktankRefill = true;
+    public static boolean refillBacktanksInContainers = true;
     public static double backtankAirPercentPerInterval = 0.10;
     public static double backtankAirFlatPerInterval = 0.0;
 
@@ -844,6 +851,7 @@ public class ModConfigs {
         smallWaterWheelFixedStress = Math.max(0.0, SMALL_WATER_WHEEL_FIXED_STRESS.get());
         largeWaterWheelFixedStress = Math.max(0.0, LARGE_WATER_WHEEL_FIXED_STRESS.get());
         enableCreateBacktankRefill = ENABLE_CREATE_BACKTANK_REFILL.get();
+        refillBacktanksInContainers = REFILL_BACKTANKS_IN_CONTAINERS.get();
         backtankAirPercentPerInterval = BACKTANK_AIR_PERCENT_PER_INTERVAL.get();
         backtankAirFlatPerInterval = BACKTANK_AIR_FLAT_PER_INTERVAL.get();
 

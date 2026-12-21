@@ -200,6 +200,7 @@
   "infinity_essence.configuration.smallWaterWheelFixedStress": "小水车固定总应力（SU）",
   "infinity_essence.configuration.largeWaterWheelFixedStress": "大型水车固定总应力（SU）",
   "infinity_essence.configuration.enableCreateBacktankRefill": "启用原液补充背罐压缩空气",
+  "infinity_essence.configuration.refillBacktanksInContainers": "同时为背包与容器内背罐充气",
   "infinity_essence.configuration.backtankAirPercentPerInterval": "每周期背罐气量上限回复比例",
   "infinity_essence.configuration.backtankAirFlatPerInterval": "每周期固定背罐气量回复"
 }
