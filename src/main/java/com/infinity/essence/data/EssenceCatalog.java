@@ -1,0 +1,308 @@
+package com.infinity.essence.data;
+
+import com.infinity.essence.InfinityEssenceMod;
+import com.infinity.essence.config.ModConfigs;
+import com.infinity.essence.registry.ModBlocks;
+import com.infinity.essence.registry.ModCreativeTabs;
+import com.infinity.essence.registry.ModItems;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SpawnEggItem;
+import org.jetbrains.annotations.Nullable;
+
+import java.text.Collator;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Manages Creative-Tab item ordering, Survival All-Items catalog, Creative All-Items catalog,
+ * and sorting modes for Fused & Ultimate Essence Buckets.
+ */
+public final class EssenceCatalog {
+
+    public enum SortMode {
+        CREATIVE_TAB,
+        NAME_ASC,
+        ID_ASC,
+        ADDED_ORDER;
+
+        public SortMode next(boolean includeAddedOrder) {
+            return switch (this) {
+                case CREATIVE_TAB -> NAME_ASC;
+                case NAME_ASC -> ID_ASC;
+                case ID_ASC -> includeAddedOrder ? ADDED_ORDER : CREATIVE_TAB;
+                case ADDED_ORDER -> CREATIVE_TAB;
+            };
+        }
+
+        public static SortMode parseOrDefault(@Nullable String raw) {
+            if (raw == null || raw.isEmpty()) {
+                return CREATIVE_TAB;
+            }
+            try {
+                return SortMode.valueOf(raw.toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                return CREATIVE_TAB;
+            }
+        }
+    }
+
+    /**
+     * Items that are strictly creative/operator/unobtainable in survival mode, excluded from Survival Ultimate Bucket.
+     */
+    private static final Set<ResourceLocation> SURVIVAL_UNOBTAINABLE_IDS = Set.of(
+            ResourceLocation.withDefaultNamespace("bedrock"),
+            ResourceLocation.withDefaultNamespace("command_block"),
+            ResourceLocation.withDefaultNamespace("repeating_command_block"),
+            ResourceLocation.withDefaultNamespace("chain_command_block"),
+            ResourceLocation.withDefaultNamespace("command_block_minecart"),
+            ResourceLocation.withDefaultNamespace("barrier"),
+            ResourceLocation.withDefaultNamespace("light"),
+            ResourceLocation.withDefaultNamespace("structure_block"),
+            ResourceLocation.withDefaultNamespace("structure_void"),
+            ResourceLocation.withDefaultNamespace("jigsaw"),
+            ResourceLocation.withDefaultNamespace("debug_stick"),
+            ResourceLocation.withDefaultNamespace("knowledge_book"),
+            ResourceLocation.withDefaultNamespace("spawner"),
+            ResourceLocation.withDefaultNamespace("trial_spawner"),
+            ResourceLocation.withDefaultNamespace("vault"),
+            ResourceLocation.withDefaultNamespace("end_portal_frame"),
+            ResourceLocation.withDefaultNamespace("reinforced_deepslate"),
+            ResourceLocation.withDefaultNamespace("petrified_oak_slab"),
+            ResourceLocation.withDefaultNamespace("player_head"),
+            ResourceLocation.withDefaultNamespace("frogspawn"),
+            ResourceLocation.withDefaultNamespace("infested_stone"),
+            ResourceLocation.withDefaultNamespace("infested_cobblestone"),
+            ResourceLocation.withDefaultNamespace("infested_stone_bricks"),
+            ResourceLocation.withDefaultNamespace("infested_mossy_stone_bricks"),
+            ResourceLocation.withDefaultNamespace("infested_cracked_stone_bricks"),
+            ResourceLocation.withDefaultNamespace("infested_chiseled_stone_bricks"),
+            ResourceLocation.withDefaultNamespace("infested_deepslate")
+    );
+
+    private static volatile Map<Item, Integer> creativeOrderCache = null;
+    private static volatile List<EssenceEntry> survivalCatalogCache = null;
+    private static volatile List<EssenceEntry> creativeCatalogCache = null;
+
+    private EssenceCatalog() {}
+
+    public static void invalidateCache() {
+        creativeOrderCache = null;
+        survivalCatalogCache = null;
+        creativeCatalogCache = null;
+    }
+
+    public static boolean isOwnModItem(Item item) {
+        return item == ModItems.BLANK_ESSENCE_BUCKET.get()
+                || item == ModItems.ESSENCE_BUCKET.get()
+                || item == ModItems.FUSED_ESSENCE_BUCKET.get()
+                || item == ModItems.ULTIMATE_ESSENCE_BUCKET.get()
+                || item == ModItems.CREATIVE_ULTIMATE_ESSENCE_BUCKET.get()
+                || item == ModBlocks.ESSENCE_CRYSTAL_BLOCK.asItem();
+    }
+
+    private static synchronized void ensureBuilt(@Nullable HolderLookup.Provider registries) {
+        if (creativeOrderCache != null && survivalCatalogCache != null && creativeCatalogCache != null) {
+            return;
+        }
+
+        // Ensure Creative Mode Tabs have populated display items (safe on both client & server)
+        try {
+            CreativeModeTab buildingTab = BuiltInRegistries.CREATIVE_MODE_TAB.get(CreativeModeTabs.BUILDING_BLOCKS);
+            if (buildingTab != null && buildingTab.getDisplayItems().isEmpty() && registries != null) {
+                CreativeModeTabs.tryRebuildTabContents(FeatureFlags.VANILLA_SET, true, registries);
+            }
+        } catch (Throwable t) {
+            InfinityEssenceMod.LOGGER.debug("CreativeModeTabs rebuild skipped: {}", t.toString());
+        }
+
+        Map<Item, Integer> orderMap = new HashMap<>();
+        LinkedHashSet<Item> survivalItems = new LinkedHashSet<>();
+        LinkedHashSet<Item> creativeItems = new LinkedHashSet<>();
+
+        int orderCounter = 0;
+        CreativeModeTab ownTab = ModCreativeTabs.ESSENCE_TAB.isBound() ? ModCreativeTabs.ESSENCE_TAB.get() : null;
+
+        // Walk all creative tabs in official creative inventory order
+        for (CreativeModeTab tab : CreativeModeTabs.allTabs()) {
+            if (tab.getType() != CreativeModeTab.Type.CATEGORY) {
+                continue;
+            }
+            if (tab == ownTab) {
+                continue;
+            }
+
+            ResourceKey<CreativeModeTab> tabKey = BuiltInRegistries.CREATIVE_MODE_TAB.getResourceKey(tab).orElse(null);
+            boolean isOpTab = tabKey != null && tabKey.equals(CreativeModeTabs.OP_BLOCKS);
+            boolean isSpawnEggTab = tabKey != null && tabKey.equals(CreativeModeTabs.SPAWN_EGGS);
+
+            for (ItemStack stack : tab.getDisplayItems()) {
+                if (stack.isEmpty()) continue;
+                Item item = stack.getItem();
+                if (item == Items.AIR) continue;
+
+                if (!orderMap.containsKey(item)) {
+                    orderMap.put(item, orderCounter++);
+                }
+
+                // Creative Ultimate: everything in creative tabs (respecting recursion toggle if enabled)
+                if (!ModConfigs.preventEssenceRecursion || !isOwnModItem(item)) {
+                    creativeItems.add(item);
+                }
+
+                // Survival Ultimate: skip OP tab, spawn eggs, unobtainables, blacklisted, and own mod recursion items
+                if (!isOpTab && !isSpawnEggTab && isSurvivalObtainable(item)) {
+                    survivalItems.add(item);
+                }
+            }
+        }
+
+        // Fallback / supplemental scan over BuiltInRegistries.ITEM (covers dedicated servers if creative tabs were empty)
+        if (creativeItems.isEmpty()) {
+            for (Item item : BuiltInRegistries.ITEM) {
+                if (item == Items.AIR) continue;
+                if (!orderMap.containsKey(item)) {
+                    orderMap.put(item, orderCounter++);
+                }
+                if (!ModConfigs.preventEssenceRecursion || !isOwnModItem(item)) {
+                    creativeItems.add(item);
+                }
+                if (isSurvivalObtainable(item)) {
+                    survivalItems.add(item);
+                }
+            }
+        } else {
+            // Ensure OP items like command blocks / barriers / bedrock are always present in Creative Ultimate
+            for (ResourceLocation id : SURVIVAL_UNOBTAINABLE_IDS) {
+                Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(Items.AIR);
+                if (item != Items.AIR) {
+                    if (!orderMap.containsKey(item)) {
+                        orderMap.put(item, orderCounter++);
+                    }
+                    creativeItems.add(item);
+                }
+            }
+        }
+
+        List<EssenceEntry> survivalList = new ArrayList<>(survivalItems.size());
+        Set<ResourceLocation> seenSurvival = new HashSet<>();
+        for (Item item : survivalItems) {
+            EssenceEntry entry = EssenceEntry.fromItem(item, null);
+            if (seenSurvival.add(entry.canonicalItemId())) {
+                survivalList.add(entry);
+            }
+        }
+
+        List<EssenceEntry> creativeList = new ArrayList<>(creativeItems.size() + 1);
+        Set<ResourceLocation> seenCreative = new HashSet<>();
+        // Pin vanilla Empty Bucket (minecraft:bucket) as the VERY FIRST entry (index 0) of Creative Ultimate Bucket!
+        EssenceEntry emptyBucketEntry = EssenceEntry.ofItem(ResourceLocation.withDefaultNamespace("bucket"), null);
+        creativeList.add(emptyBucketEntry);
+        seenCreative.add(emptyBucketEntry.canonicalItemId());
+        for (Item item : creativeItems) {
+            EssenceEntry entry = EssenceEntry.fromItem(item, null);
+            if (seenCreative.add(entry.canonicalItemId())) {
+                creativeList.add(entry);
+            }
+        }
+
+        creativeOrderCache = orderMap;
+        survivalCatalogCache = List.copyOf(survivalList);
+        creativeCatalogCache = List.copyOf(creativeList);
+    }
+
+    private static boolean isSurvivalObtainable(Item item) {
+        if (item == Items.AIR) return false;
+        if (item instanceof SpawnEggItem) return false;
+        if (ModConfigs.preventEssenceRecursion && isOwnModItem(item)) return false;
+
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
+        if (SURVIVAL_UNOBTAINABLE_IDS.contains(itemId)) return false;
+        if (ModConfigs.isBlacklisted(itemId)) return false;
+
+        if (EssenceEntry.shouldTreatAsPlaceableBlock(item)) {
+            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(((net.minecraft.world.item.BlockItem) item).getBlock());
+            if (SURVIVAL_UNOBTAINABLE_IDS.contains(blockId)) return false;
+            if (ModConfigs.isBlacklisted(blockId)) return false;
+        }
+        return true;
+    }
+
+    public static List<EssenceEntry> getSurvivalCatalog(@Nullable HolderLookup.Provider registries) {
+        ensureBuilt(registries);
+        return survivalCatalogCache;
+    }
+
+    public static List<EssenceEntry> getCreativeCatalog(@Nullable HolderLookup.Provider registries) {
+        ensureBuilt(registries);
+        return creativeCatalogCache;
+    }
+
+    public static int getCreativeOrderIndex(EssenceEntry entry, @Nullable HolderLookup.Provider registries) {
+        ensureBuilt(registries);
+        Item item = entry.resolveItem();
+        return creativeOrderCache.getOrDefault(item, Integer.MAX_VALUE);
+    }
+
+    public static List<EssenceEntry> sortEntries(List<EssenceEntry> entries, SortMode mode, @Nullable HolderLookup.Provider registries) {
+        return sortEntries(entries, mode, registries, false);
+    }
+
+    /**
+     * Returns a sorted copy of the given entries list according to the requested SortMode.
+     * When pinEmptyBucketFirst is true (Creative Ultimate Bucket), minecraft:bucket stays pinned at index 0.
+     */
+    public static List<EssenceEntry> sortEntries(List<EssenceEntry> entries, SortMode mode,
+                                                 @Nullable HolderLookup.Provider registries,
+                                                 boolean pinEmptyBucketFirst) {
+        if (entries.size() <= 1 || mode == SortMode.ADDED_ORDER) {
+            return entries;
+        }
+        ResourceLocation bucketId = ResourceLocation.withDefaultNamespace("bucket");
+        EssenceEntry pinnedFirst = null;
+        List<EssenceEntry> sorted = new ArrayList<>(entries.size());
+        for (EssenceEntry e : entries) {
+            if (pinEmptyBucketFirst && pinnedFirst == null && !e.isBlock() && bucketId.equals(e.id())) {
+                pinnedFirst = e;
+            } else {
+                sorted.add(e);
+            }
+        }
+        switch (mode) {
+            case CREATIVE_TAB -> {
+                ensureBuilt(registries);
+                sorted.sort(Comparator
+                        .comparingInt((EssenceEntry e) -> getCreativeOrderIndex(e, registries))
+                        .thenComparing(e -> e.id().toString()));
+            }
+            case NAME_ASC -> {
+                Collator collator = Collator.getInstance(Locale.CHINA);
+                sorted.sort((a, b) -> {
+                    int cmp = collator.compare(a.getDisplayName().getString(), b.getDisplayName().getString());
+                    return cmp != 0 ? cmp : a.id().toString().compareTo(b.id().toString());
+                });
+            }
+            case ID_ASC -> sorted.sort(Comparator.comparing(e -> e.id().toString()));
+            case ADDED_ORDER -> {}
+        }
+        if (pinnedFirst != null) {
+            sorted.add(0, pinnedFirst);
+        }
+        return sorted;
+    }
+}

@@ -1,0 +1,228 @@
+package com.infinity.essence.item;
+
+import com.infinity.essence.block.EssenceFluidBlockEntity;
+import com.infinity.essence.config.ModConfigs;
+import com.infinity.essence.fluid.EssenceFluid;
+import com.infinity.essence.registry.ModDataComponents;
+import com.infinity.essence.registry.ModItems;
+import com.infinity.essence.util.EssenceVisuals;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.phys.BlockHitResult;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+
+public class EssenceBucketItem extends BucketItem {
+
+    public EssenceBucketItem(Fluid fluid, Properties properties) {
+        super(fluid, properties);
+    }
+
+    public static ItemStack createBoundBlockBucket(ResourceLocation blockId, @Nullable CompoundTag extraNbt) {
+        ItemStack stack = new ItemStack(ModItems.ESSENCE_BUCKET.get());
+        stack.set(ModDataComponents.BOUND_BLOCK.get(), blockId);
+        if (ModConfigs.shouldPreserveBlockNbt(blockId) && extraNbt != null) {
+            stack.set(ModDataComponents.BOUND_EXTRA_NBT.get(), extraNbt.copy());
+        }
+        return stack;
+    }
+
+    public static ItemStack createBoundItemBucket(ResourceLocation itemId, @Nullable CompoundTag extraNbt) {
+        ItemStack stack = new ItemStack(ModItems.ESSENCE_BUCKET.get());
+        stack.set(ModDataComponents.BOUND_ITEM.get(), itemId);
+        if (ModConfigs.shouldPreserveItemNbt(itemId) && extraNbt != null) {
+            stack.set(ModDataComponents.BOUND_EXTRA_NBT.get(), extraNbt.copy());
+        }
+        return stack;
+    }
+
+    public static ItemStack createBoundBucket(Block block) {
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
+        if (block == Blocks.AIR) {
+            return createUnboundFallback();
+        }
+        return createBoundBlockBucket(id, null);
+    }
+
+    public static ItemStack createBoundBucket(Item item) {
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
+        if (item == Items.AIR) {
+            return createUnboundFallback();
+        }
+        return createBoundItemBucket(id, null);
+    }
+
+    public static ItemStack createUnboundFallback() {
+        return new ItemStack(ModItems.BLANK_ESSENCE_BUCKET.get());
+    }
+
+    @Nullable
+    public static ResourceLocation getBoundBlockId(ItemStack stack) {
+        return stack.get(ModDataComponents.BOUND_BLOCK.get());
+    }
+
+    @Nullable
+    public static ResourceLocation getBoundItemId(ItemStack stack) {
+        return stack.get(ModDataComponents.BOUND_ITEM.get());
+    }
+
+    public static boolean hasBoundTarget(ItemStack stack) {
+        return getBoundBlockId(stack) != null || getBoundItemId(stack) != null;
+    }
+
+    @Nullable
+    public static CompoundTag getBoundExtraNbt(ItemStack stack) {
+        ResourceLocation blockId = getBoundBlockId(stack);
+        ResourceLocation itemId = getBoundItemId(stack);
+        boolean allowed = (blockId != null && ModConfigs.shouldPreserveBlockNbt(blockId))
+                || (itemId != null && ModConfigs.shouldPreserveItemNbt(itemId));
+        if (!allowed) {
+            return null;
+        }
+        CompoundTag tag = stack.get(ModDataComponents.BOUND_EXTRA_NBT.get());
+        return tag != null ? tag.copy() : null;
+    }
+
+    @Override
+    public Component getName(ItemStack stack) {
+        String suffix = Component.translatable("item.infinity_essence.essence_bucket.suffix").getString();
+        ResourceLocation boundBlockId = getBoundBlockId(stack);
+        if (boundBlockId != null) {
+            Block block = BuiltInRegistries.BLOCK.getOptional(boundBlockId).orElse(Blocks.AIR);
+            if (block != Blocks.AIR) {
+                return EssenceVisuals.styledName(block.getName().getString() + "-" + suffix);
+            }
+        }
+        ResourceLocation boundItemId = getBoundItemId(stack);
+        if (boundItemId != null) {
+            Item item = BuiltInRegistries.ITEM.getOptional(boundItemId).orElse(Items.AIR);
+            if (item != Items.AIR) {
+                return EssenceVisuals.styledName(item.getDescription().getString() + "-" + suffix);
+            }
+        }
+        String fallback = Component.translatable(getDescriptionId(stack)).getString();
+        return EssenceVisuals.styledName(fallback);
+    }
+
+    @Override
+    public boolean emptyContents(@Nullable Player player, Level level, BlockPos pos,
+                                 @Nullable BlockHitResult hitResult, @Nullable ItemStack container) {
+        ResourceLocation boundBlockId = container != null ? getBoundBlockId(container) : null;
+        ResourceLocation boundItemId = container != null ? getBoundItemId(container) : null;
+        CompoundTag extraNbt = container != null ? getBoundExtraNbt(container) : null;
+
+        EssenceFluid.PendingBoundData prev = EssenceFluid.PENDING_BOUND_DATA.get();
+        try {
+            if (boundBlockId != null || boundItemId != null) {
+                EssenceFluid.PENDING_BOUND_DATA.set(new EssenceFluid.PendingBoundData(boundBlockId, boundItemId, extraNbt));
+            }
+            boolean placed = super.emptyContents(player, level, pos, hitResult, container);
+            if (placed && (boundBlockId != null || boundItemId != null)
+                    && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && !be.hasBoundTarget()) {
+                be.setBoundData(boundBlockId, boundItemId, extraNbt);
+            }
+            return placed;
+        } finally {
+            if (prev != null) {
+                EssenceFluid.PENDING_BOUND_DATA.set(prev);
+            } else {
+                EssenceFluid.PENDING_BOUND_DATA.remove();
+            }
+        }
+    }
+
+    @Override
+    public void checkExtraContent(@Nullable Player player, Level level, ItemStack containerStack, BlockPos pos) {
+        super.checkExtraContent(player, level, containerStack, pos);
+        ResourceLocation boundBlockId = getBoundBlockId(containerStack);
+        ResourceLocation boundItemId = getBoundItemId(containerStack);
+        if ((boundBlockId != null || boundItemId != null)
+                && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && !be.hasBoundTarget()) {
+            be.setBoundData(boundBlockId, boundItemId, getBoundExtraNbt(containerStack));
+        }
+    }
+
+    @Override
+    protected void playEmptySound(@Nullable Player player, LevelAccessor level, BlockPos pos) {
+        level.playSound(player, pos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1.0F, 1.15F);
+        level.playSound(player, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7F, 1.25F);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        ResourceLocation boundBlockId = getBoundBlockId(stack);
+        ResourceLocation boundItemId = getBoundItemId(stack);
+
+        if (boundBlockId != null) {
+            Block block = BuiltInRegistries.BLOCK.getOptional(boundBlockId).orElse(Blocks.AIR);
+            if (block != Blocks.AIR) {
+                tooltip.add(Component.translatable("tooltip.infinity_essence.bound_bucket.target_block", block.getName())
+                        .withStyle(ChatFormatting.AQUA));
+            } else {
+                tooltip.add(Component.translatable("tooltip.infinity_essence.bound_bucket.unknown", boundBlockId.toString())
+                        .withStyle(ChatFormatting.RED));
+            }
+            tooltip.add(Component.translatable("tooltip.infinity_essence.bound_bucket.water_block")
+                    .withStyle(ChatFormatting.GRAY));
+        } else if (boundItemId != null) {
+            Item item = BuiltInRegistries.ITEM.getOptional(boundItemId).orElse(Items.AIR);
+            if (item != Items.AIR) {
+                tooltip.add(Component.translatable("tooltip.infinity_essence.bound_bucket.target_item", item.getDescription())
+                        .withStyle(ChatFormatting.AQUA));
+            } else {
+                tooltip.add(Component.translatable("tooltip.infinity_essence.bound_bucket.unknown", boundItemId.toString())
+                        .withStyle(ChatFormatting.RED));
+            }
+            String modeKey = (ModConfigs.nonBlockMode == ModConfigs.NonBlockMode.CRYSTAL_BLOCK)
+                    ? "tooltip.infinity_essence.bound_bucket.water_crystal"
+                    : "tooltip.infinity_essence.bound_bucket.water_drop";
+            tooltip.add(Component.translatable(modeKey, ModConfigs.nonBlockOutputMultiplier).withStyle(ChatFormatting.GRAY));
+        }
+
+        if (ModConfigs.enablePlayerRecovery) {
+            int healPct = (int) Math.round(ModConfigs.healPercentPerInterval * 100.0);
+            int foodPct = (int) Math.round(ModConfigs.foodPercentPerInterval * 100.0);
+            int durPct = (int) Math.round(ModConfigs.durabilityPercentPerInterval * 100.0);
+            tooltip.add(Component.translatable("tooltip.infinity_essence.bound_bucket.contact",
+                            ModConfigs.playerEffectIntervalTicks, healPct, foodPct, durPct,
+                            ModConfigs.xpPerIntervalMin, ModConfigs.xpPerIntervalMax)
+                    .withStyle(ChatFormatting.GRAY));
+        }
+
+        if (ModConfigs.enableHostileExecution) {
+            if (ModConfigs.hostileInstantKill) {
+                tooltip.add(Component.translatable("tooltip.infinity_essence.bound_bucket.hostile_instant",
+                                ModConfigs.hostileDropMultiplier)
+                        .withStyle(ChatFormatting.LIGHT_PURPLE));
+            } else {
+                int dmgPct = (int) Math.round(ModConfigs.hostileDamagePercentPerInterval * 100.0);
+                tooltip.add(Component.translatable("tooltip.infinity_essence.bound_bucket.hostile",
+                                ModConfigs.hostileDamageIntervalTicks, dmgPct, ModConfigs.hostileDropMultiplier)
+                        .withStyle(ChatFormatting.LIGHT_PURPLE));
+            }
+        }
+
+        tooltip.add(Component.translatable("tooltip.infinity_essence.bound_bucket.commands_hint")
+                .withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("tooltip.infinity_essence.bound_bucket.pickup")
+                .withStyle(ChatFormatting.DARK_GRAY));
+    }
+}
