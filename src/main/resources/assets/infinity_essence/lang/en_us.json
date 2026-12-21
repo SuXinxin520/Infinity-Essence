@@ -185,5 +185,18 @@
   "infinity_essence.configuration.ultimateMinEntriesPerBucket": "Min Entries Per Bucket for Ultimate",
 
   "infinity_essence.configuration.visual": "7. Visual Theme",
-  "infinity_essence.configuration.colorTheme": "Liquid & Text Color Theme"
+  "infinity_essence.configuration.colorTheme": "Liquid & Text Color Theme",
+
+  "infinity_essence.configuration.create_compat": "8. Create Compat",
+  "infinity_essence.configuration.enableCreateDrillCompat": "Enable Mechanical Drill Optimization",
+  "infinity_essence.configuration.drillOptimizeWithoutCollector": "Optimize Drill Without Collector",
+  "infinity_essence.configuration.enableCreateWaterWheelCompat": "Enable Essence Water Wheel Boost",
+  "infinity_essence.configuration.waterWheelSpeedMode": "Water Wheel Speed Mode",
+  "infinity_essence.configuration.waterWheelSpeedMultiplier": "Water Wheel Speed Multiplier",
+  "infinity_essence.configuration.smallWaterWheelFixedSpeed": "Small Water Wheel Fixed Speed (RPM)",
+  "infinity_essence.configuration.largeWaterWheelFixedSpeed": "Large Water Wheel Fixed Speed (RPM)",
+  "infinity_essence.configuration.waterWheelStressMode": "Water Wheel Stress Mode",
+  "infinity_essence.configuration.waterWheelStressMultiplier": "Water Wheel Stress Multiplier",
+  "infinity_essence.configuration.smallWaterWheelFixedStress": "Small Water Wheel Fixed Stress (SU)",
+  "infinity_essence.configuration.largeWaterWheelFixedStress": "Large Water Wheel Fixed Stress (SU)"
 }

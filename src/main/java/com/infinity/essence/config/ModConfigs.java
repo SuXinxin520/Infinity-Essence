@@ -69,6 +69,16 @@ public class ModConfigs {
         AUTO_NEXT
     }
 
+    /**
+     * 机械动力水车数值模式：
+     * - MULTIPLY: 按原版机械动力水车的倍率计算（默认 4.0 倍）
+     * - FIXED:    使用下方指定的固定数值（小水车 / 大型水车可分别设置）
+     */
+    public enum CreateValueMode {
+        MULTIPLY,
+        FIXED
+    }
+
     private static volatile ModConfig loadedModConfig;
     private static volatile Runnable clientVisualRefreshCallback;
 
@@ -151,6 +161,19 @@ public class ModConfigs {
 
     // ==================== 7. 视觉与配色主题设置 ====================
     private static final ModConfigSpec.EnumValue<ColorTheme> COLOR_THEME;
+
+    // ==================== 8. 机械动力联动设置 ====================
+    private static final ModConfigSpec.BooleanValue ENABLE_CREATE_DRILL_COMPAT;
+    private static final ModConfigSpec.BooleanValue DRILL_OPTIMIZE_WITHOUT_COLLECTOR;
+    private static final ModConfigSpec.BooleanValue ENABLE_CREATE_WATER_WHEEL_COMPAT;
+    private static final ModConfigSpec.EnumValue<CreateValueMode> WATER_WHEEL_SPEED_MODE;
+    private static final ModConfigSpec.DoubleValue WATER_WHEEL_SPEED_MULTIPLIER;
+    private static final ModConfigSpec.DoubleValue SMALL_WATER_WHEEL_FIXED_SPEED;
+    private static final ModConfigSpec.DoubleValue LARGE_WATER_WHEEL_FIXED_SPEED;
+    private static final ModConfigSpec.EnumValue<CreateValueMode> WATER_WHEEL_STRESS_MODE;
+    private static final ModConfigSpec.DoubleValue WATER_WHEEL_STRESS_MULTIPLIER;
+    private static final ModConfigSpec.DoubleValue SMALL_WATER_WHEEL_FIXED_STRESS;
+    private static final ModConfigSpec.DoubleValue LARGE_WATER_WHEEL_FIXED_STRESS;
 
     static {
         // 1. 指令与独立经验机制
@@ -556,6 +579,70 @@ public class ModConfigs {
                 .defineEnum("colorTheme", ColorTheme.SHIMMER);
 
         BUILDER.pop();
+
+        // 8. 机械动力联动
+        BUILDER.comment(
+                "==========================================",
+                "8. 机械动力（Create）联动设置（未安装机械动力时自动跳过，全部支持热加载）",
+                "=========================================="
+        ).translation("infinity_essence.configuration.create_compat").push("create_compat");
+
+        ENABLE_CREATE_DRILL_COMPAT = BUILDER
+                .comment("启用机械动力动力钻头优化（默认 true）：挖掘原液与水之间的生成物时，像原版圆石机一样不摧毁方块、仅重置进度并直接产出物品，大幅降低方块更新与流体计算开销")
+                .translation("infinity_essence.configuration.enableCreateDrillCompat")
+                .define("enableCreateDrillCompat", true);
+
+        DRILL_OPTIMIZE_WITHOUT_COLLECTOR = BUILDER
+                .comment("钻头无收集器时是否仍启用不摧毁优化（默认 false）：关闭时与原版机械动力一致（需下方传送带/漏斗/置物台/溜槽或上方上吸溜槽）；开启后即使无收集器也直接不摧毁方块并原地弹出物品")
+                .translation("infinity_essence.configuration.drillOptimizeWithoutCollector")
+                .define("drillOptimizeWithoutCollector", false);
+
+        ENABLE_CREATE_WATER_WHEEL_COMPAT = BUILDER
+                .comment("启用原液驱动机械动力水车与大型水车加成（默认 true）")
+                .translation("infinity_essence.configuration.enableCreateWaterWheelCompat")
+                .define("enableCreateWaterWheelCompat", true);
+
+        WATER_WHEEL_SPEED_MODE = BUILDER
+                .comment("原液驱动水车转速模式：MULTIPLY = 按原版水车倍率（默认）；FIXED = 使用下方固定 RPM 数值")
+                .translation("infinity_essence.configuration.waterWheelSpeedMode")
+                .defineEnum("waterWheelSpeedMode", CreateValueMode.MULTIPLY);
+
+        WATER_WHEEL_SPEED_MULTIPLIER = BUILDER
+                .comment("【MULTIPLY 模式】原液驱动水车转速倍率（默认 4.0：小水车 8×4=32 RPM，大水车 4×4=16 RPM；最终不超过 256 RPM）")
+                .translation("infinity_essence.configuration.waterWheelSpeedMultiplier")
+                .defineInRange("waterWheelSpeedMultiplier", 4.0, 0.125, 64.0);
+
+        SMALL_WATER_WHEEL_FIXED_SPEED = BUILDER
+                .comment("【FIXED 模式】原液驱动小水车固定转速（单位 RPM，范围 1~256，默认 32）")
+                .translation("infinity_essence.configuration.smallWaterWheelFixedSpeed")
+                .defineInRange("smallWaterWheelFixedSpeed", 32.0, 1.0, 256.0);
+
+        LARGE_WATER_WHEEL_FIXED_SPEED = BUILDER
+                .comment("【FIXED 模式】原液驱动大型水车固定转速（单位 RPM，范围 1~256，默认 16）")
+                .translation("infinity_essence.configuration.largeWaterWheelFixedSpeed")
+                .defineInRange("largeWaterWheelFixedSpeed", 16.0, 1.0, 256.0);
+
+        WATER_WHEEL_STRESS_MODE = BUILDER
+                .comment("原液驱动水车总应力模式：MULTIPLY = 按原版水车总应力倍率（默认）；FIXED = 使用下方固定总应力 SU 数值")
+                .translation("infinity_essence.configuration.waterWheelStressMode")
+                .defineEnum("waterWheelStressMode", CreateValueMode.MULTIPLY);
+
+        WATER_WHEEL_STRESS_MULTIPLIER = BUILDER
+                .comment("【MULTIPLY 模式】原液驱动水车总应力倍率（默认 4.0：小水车 256×4=1024 SU，大水车 512×4=2048 SU）")
+                .translation("infinity_essence.configuration.waterWheelStressMultiplier")
+                .defineInRange("waterWheelStressMultiplier", 4.0, 0.0, 10000.0);
+
+        SMALL_WATER_WHEEL_FIXED_STRESS = BUILDER
+                .comment("【FIXED 模式】原液驱动小水车固定总应力（单位 SU，默认 1024）")
+                .translation("infinity_essence.configuration.smallWaterWheelFixedStress")
+                .defineInRange("smallWaterWheelFixedStress", 1024.0, 0.0, 16777216.0);
+
+        LARGE_WATER_WHEEL_FIXED_STRESS = BUILDER
+                .comment("【FIXED 模式】原液驱动大型水车固定总应力（单位 SU，默认 2048）")
+                .translation("infinity_essence.configuration.largeWaterWheelFixedStress")
+                .defineInRange("largeWaterWheelFixedStress", 2048.0, 0.0, 16777216.0);
+
+        BUILDER.pop();
     }
 
     public static final ModConfigSpec SPEC = BUILDER.build();
@@ -631,6 +718,18 @@ public class ModConfigs {
     public static int ultimateMinEntriesPerBucket = 2;
 
     public static ColorTheme colorTheme = ColorTheme.SHIMMER;
+
+    public static boolean enableCreateDrillCompat = true;
+    public static boolean drillOptimizeWithoutCollector = false;
+    public static boolean enableCreateWaterWheelCompat = true;
+    public static CreateValueMode waterWheelSpeedMode = CreateValueMode.MULTIPLY;
+    public static double waterWheelSpeedMultiplier = 4.0;
+    public static double smallWaterWheelFixedSpeed = 32.0;
+    public static double largeWaterWheelFixedSpeed = 16.0;
+    public static CreateValueMode waterWheelStressMode = CreateValueMode.MULTIPLY;
+    public static double waterWheelStressMultiplier = 4.0;
+    public static double smallWaterWheelFixedStress = 1024.0;
+    public static double largeWaterWheelFixedStress = 2048.0;
 
     public static void setClientVisualRefreshCallback(Runnable callback) {
         clientVisualRefreshCallback = callback;
@@ -711,6 +810,18 @@ public class ModConfigs {
         ultimateMinEntriesPerBucket = Math.max(2, ULTIMATE_MIN_ENTRIES_PER_BUCKET.get());
 
         colorTheme = COLOR_THEME.get();
+
+        enableCreateDrillCompat = ENABLE_CREATE_DRILL_COMPAT.get();
+        drillOptimizeWithoutCollector = DRILL_OPTIMIZE_WITHOUT_COLLECTOR.get();
+        enableCreateWaterWheelCompat = ENABLE_CREATE_WATER_WHEEL_COMPAT.get();
+        waterWheelSpeedMode = WATER_WHEEL_SPEED_MODE.get();
+        waterWheelSpeedMultiplier = Math.max(0.125, WATER_WHEEL_SPEED_MULTIPLIER.get());
+        smallWaterWheelFixedSpeed = Math.max(1.0, Math.min(256.0, SMALL_WATER_WHEEL_FIXED_SPEED.get()));
+        largeWaterWheelFixedSpeed = Math.max(1.0, Math.min(256.0, LARGE_WATER_WHEEL_FIXED_SPEED.get()));
+        waterWheelStressMode = WATER_WHEEL_STRESS_MODE.get();
+        waterWheelStressMultiplier = Math.max(0.0, WATER_WHEEL_STRESS_MULTIPLIER.get());
+        smallWaterWheelFixedStress = Math.max(0.0, SMALL_WATER_WHEEL_FIXED_STRESS.get());
+        largeWaterWheelFixedStress = Math.max(0.0, LARGE_WATER_WHEEL_FIXED_STRESS.get());
 
         EssenceCatalog.invalidateCache();
 

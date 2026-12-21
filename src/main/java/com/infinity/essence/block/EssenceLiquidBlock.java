@@ -4,6 +4,7 @@ import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.fluid.EssenceFluid;
 import com.infinity.essence.item.EssenceBucketItem;
 import com.infinity.essence.registry.ModBlocks;
+import com.infinity.essence.registry.ModFluids;
 import com.infinity.essence.util.DurabilityRepairHelper;
 import com.infinity.essence.util.EssenceVisuals;
 import net.minecraft.core.BlockPos;
@@ -36,13 +37,13 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -64,9 +65,6 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new EssenceFluidBlockEntity(pos, state);
     }
-
-    private static final ResourceLocation CREATE_DRILL_ID =
-            ResourceLocation.fromNamespaceAndPath("create", "mechanical_drill");
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
@@ -98,17 +96,6 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
         if (tryReactWithWater(level, pos, state)) {
             return;
         }
-        // Create Mechanical Drill compatibility:
-        // If a block sandwiched between Essence and Water was just broken by a Create Mechanical Drill,
-        // immediately regenerate the block/crystal in-place so the drill only resets its progress
-        // (matching Create's cobblestone generator optimization) instead of destroying the generator!
-        if (!level.isClientSide && level.getBlockState(neighborPos).isAir()
-                && touchesWater(level, neighborPos)
-                && isTargetedByCreateDrill(level, neighborPos)) {
-            if (reactFromWaterSide(level, neighborPos, pos)) {
-                return;
-            }
-        }
         super.neighborChanged(state, level, pos, neighborBlock, neighborPos, movedByPiston);
     }
 
@@ -121,20 +108,72 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
         return false;
     }
 
-    private static boolean isTargetedByCreateDrill(Level level, BlockPos targetPos) {
+    /**
+     * Checks whether {@code stateToBreak} at {@code targetPos} matches what an adjacent Essence + Water
+     * generator would produce at {@code targetPos} (used by the optional Create Mechanical Drill Mixin
+     * to run true zero-destroy cobblegen optimization without breaking or regenerating the block).
+     */
+    public static boolean matchesGeneratorOutput(Level level, BlockPos targetPos, BlockState stateToBreak) {
+        if (stateToBreak.isAir()) {
+            return false;
+        }
+        boolean hasWater = false;
+        boolean waterCanFlowIn = false;
+        boolean hasMatchingEssence = false;
+        boolean essenceCanFlowIn = false;
+
         for (Direction dir : Direction.values()) {
             BlockPos adjPos = targetPos.relative(dir);
-            BlockState adjState = level.getBlockState(adjPos);
-            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(adjState.getBlock());
-            if (CREATE_DRILL_ID.equals(id)) {
-                if (adjState.hasProperty(BlockStateProperties.FACING)) {
-                    Direction facing = adjState.getValue(BlockStateProperties.FACING);
-                    if (adjPos.relative(facing).equals(targetPos)) {
-                        return true;
-                    }
-                } else {
-                    return true;
+            var fluidState = level.getFluidState(adjPos);
+            if (fluidState.is(FluidTags.WATER)) {
+                hasWater = true;
+                if (dir != Direction.DOWN) {
+                    waterCanFlowIn = true;
                 }
+            } else if (fluidState.getFluidType() == ModFluids.ESSENCE_FLUID_TYPE.get()) {
+                if (essenceMatchesState(level, adjPos, targetPos, stateToBreak)) {
+                    hasMatchingEssence = true;
+                    if (dir != Direction.DOWN) {
+                        essenceCanFlowIn = true;
+                    }
+                }
+            }
+        }
+        return hasWater && hasMatchingEssence && (waterCanFlowIn || essenceCanFlowIn);
+    }
+
+    private static boolean essenceMatchesState(Level level, BlockPos essencePos, BlockPos targetPos, BlockState stateToBreak) {
+        ResourceLocation boundBlockId = null;
+        ResourceLocation boundItemId = null;
+        if (level.getBlockEntity(essencePos) instanceof EssenceFluidBlockEntity be && be.hasBoundTarget()) {
+            boundBlockId = be.getBoundBlockId();
+            boundItemId = be.getBoundItemId();
+        } else {
+            EssenceFluid.PendingBoundData near = EssenceFluid.findBoundDataNear(level, essencePos, null);
+            if (near != null && near.hasTarget()) {
+                boundBlockId = near.blockId();
+                boundItemId = near.itemId();
+            }
+        }
+
+        if (boundBlockId != null) {
+            Block targetBlock = BuiltInRegistries.BLOCK.getOptional(boundBlockId).orElse(Blocks.AIR);
+            if (targetBlock == Blocks.AIR) {
+                return false;
+            }
+            if (targetBlock.defaultBlockState().blocksMotion()) {
+                return stateToBreak.is(targetBlock);
+            }
+            Item asItem = targetBlock.asItem();
+            if (asItem != Items.AIR) {
+                boundItemId = BuiltInRegistries.ITEM.getKey(asItem);
+            }
+        }
+
+        if (boundItemId != null && ModConfigs.nonBlockMode == ModConfigs.NonBlockMode.CRYSTAL_BLOCK
+                && stateToBreak.is(ModBlocks.ESSENCE_CRYSTAL_BLOCK.get())) {
+            if (level.getBlockEntity(targetPos) instanceof EssenceCrystalBlockEntity crystalBe) {
+                return Objects.equals(crystalBe.getBoundItemId(), boundItemId);
             }
         }
         return false;

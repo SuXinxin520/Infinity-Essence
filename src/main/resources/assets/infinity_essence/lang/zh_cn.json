@@ -185,5 +185,18 @@
   "infinity_essence.configuration.ultimateMinEntriesPerBucket": "终极融合桶单桶最少融合数",
 
   "infinity_essence.configuration.visual": "7. 视觉与配色主题",
-  "infinity_essence.configuration.colorTheme": "液体与字体配色主题"
+  "infinity_essence.configuration.colorTheme": "液体与字体配色主题",
+
+  "infinity_essence.configuration.create_compat": "8. 机械动力联动",
+  "infinity_essence.configuration.enableCreateDrillCompat": "启用动力钻头不摧毁优化",
+  "infinity_essence.configuration.drillOptimizeWithoutCollector": "无收集器时也启用钻头优化",
+  "infinity_essence.configuration.enableCreateWaterWheelCompat": "启用原液驱动水车加成",
+  "infinity_essence.configuration.waterWheelSpeedMode": "水车转速计算方式",
+  "infinity_essence.configuration.waterWheelSpeedMultiplier": "水车转速倍率（原版倍率模式）",
+  "infinity_essence.configuration.smallWaterWheelFixedSpeed": "小水车固定转速（RPM）",
+  "infinity_essence.configuration.largeWaterWheelFixedSpeed": "大型水车固定转速（RPM）",
+  "infinity_essence.configuration.waterWheelStressMode": "水车总应力计算方式",
+  "infinity_essence.configuration.waterWheelStressMultiplier": "水车总应力倍率（原版倍率模式）",
+  "infinity_essence.configuration.smallWaterWheelFixedStress": "小水车固定总应力（SU）",
+  "infinity_essence.configuration.largeWaterWheelFixedStress": "大型水车固定总应力（SU）"
 }

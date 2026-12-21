@@ -5,7 +5,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.148'
 }
 
-version = '2.1.1'
+version = '2.2.0'
 group = 'com.infinity.essence'
 
 base {
@@ -52,7 +52,22 @@ neoForge {
     }
 }
 
-sourceSets.main.resources { srcDir 'src/generated/resources' }
+sourceSets {
+    createStub {
+        java.srcDir 'src/createStub/java'
+    }
+    main {
+        resources {
+            srcDir 'src/generated/resources'
+        }
+    }
+}
+
+neoForge.addModdingDependenciesTo(sourceSets.createStub)
+
+dependencies {
+    compileOnly sourceSets.createStub.output
+}
 
 repositories {
     mavenCentral()

@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.infinity.essence.mixin.create",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "com.infinity.essence.compat.create.CreateCompatMixinPlugin",
+  "mixins": [
+    "DrillBlockEntityMixin",
+    "WaterWheelBlockEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
