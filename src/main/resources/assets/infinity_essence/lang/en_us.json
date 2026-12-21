@@ -198,5 +198,8 @@
   "infinity_essence.configuration.waterWheelStressMode": "Water Wheel Stress Mode",
   "infinity_essence.configuration.waterWheelStressMultiplier": "Water Wheel Stress Multiplier",
   "infinity_essence.configuration.smallWaterWheelFixedStress": "Small Water Wheel Fixed Stress (SU)",
-  "infinity_essence.configuration.largeWaterWheelFixedStress": "Large Water Wheel Fixed Stress (SU)"
+  "infinity_essence.configuration.largeWaterWheelFixedStress": "Large Water Wheel Fixed Stress (SU)",
+  "infinity_essence.configuration.enableCreateBacktankRefill": "Enable Backtank Air Refill",
+  "infinity_essence.configuration.backtankAirPercentPerInterval": "Backtank Max Air Refill %",
+  "infinity_essence.configuration.backtankAirFlatPerInterval": "Flat Backtank Air Refill"
 }

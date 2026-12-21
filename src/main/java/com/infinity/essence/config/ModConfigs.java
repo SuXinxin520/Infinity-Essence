@@ -174,6 +174,9 @@ public class ModConfigs {
     private static final ModConfigSpec.DoubleValue WATER_WHEEL_STRESS_MULTIPLIER;
     private static final ModConfigSpec.DoubleValue SMALL_WATER_WHEEL_FIXED_STRESS;
     private static final ModConfigSpec.DoubleValue LARGE_WATER_WHEEL_FIXED_STRESS;
+    private static final ModConfigSpec.BooleanValue ENABLE_CREATE_BACKTANK_REFILL;
+    private static final ModConfigSpec.DoubleValue BACKTANK_AIR_PERCENT_PER_INTERVAL;
+    private static final ModConfigSpec.DoubleValue BACKTANK_AIR_FLAT_PER_INTERVAL;
 
     static {
         // 1. 指令与独立经验机制
@@ -642,6 +645,21 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.largeWaterWheelFixedStress")
                 .defineInRange("largeWaterWheelFixedStress", 2048.0, 0.0, 16777216.0);
 
+        ENABLE_CREATE_BACKTANK_REFILL = BUILDER
+                .comment("启用接触原液时补充机械动力背罐压缩空气（默认 true；覆盖盔甲栏、物品栏、背包、副手、鼠标与饰品栏的铜背罐/下界合金背罐及附属背罐，与玩家恢复周期同步）")
+                .translation("infinity_essence.configuration.enableCreateBacktankRefill")
+                .define("enableCreateBacktankRefill", true);
+
+        BACKTANK_AIR_PERCENT_PER_INTERVAL = BUILDER
+                .comment("每周期回复背罐最大气量上限的比例（默认 0.10 即 10%，含扩容附魔动态计算上限）")
+                .translation("infinity_essence.configuration.backtankAirPercentPerInterval")
+                .defineInRange("backtankAirPercentPerInterval", 0.10, 0.0, 1.0);
+
+        BACKTANK_AIR_FLAT_PER_INTERVAL = BUILDER
+                .comment("每周期额外固定回复的背罐压缩空气量（默认 0.0）")
+                .translation("infinity_essence.configuration.backtankAirFlatPerInterval")
+                .defineInRange("backtankAirFlatPerInterval", 0.0, 0.0, 100000.0);
+
         BUILDER.pop();
     }
 
@@ -730,6 +748,9 @@ public class ModConfigs {
     public static double waterWheelStressMultiplier = 4.0;
     public static double smallWaterWheelFixedStress = 1024.0;
     public static double largeWaterWheelFixedStress = 2048.0;
+    public static boolean enableCreateBacktankRefill = true;
+    public static double backtankAirPercentPerInterval = 0.10;
+    public static double backtankAirFlatPerInterval = 0.0;
 
     public static void setClientVisualRefreshCallback(Runnable callback) {
         clientVisualRefreshCallback = callback;
@@ -822,6 +843,9 @@ public class ModConfigs {
         waterWheelStressMultiplier = Math.max(0.0, WATER_WHEEL_STRESS_MULTIPLIER.get());
         smallWaterWheelFixedStress = Math.max(0.0, SMALL_WATER_WHEEL_FIXED_STRESS.get());
         largeWaterWheelFixedStress = Math.max(0.0, LARGE_WATER_WHEEL_FIXED_STRESS.get());
+        enableCreateBacktankRefill = ENABLE_CREATE_BACKTANK_REFILL.get();
+        backtankAirPercentPerInterval = BACKTANK_AIR_PERCENT_PER_INTERVAL.get();
+        backtankAirFlatPerInterval = BACKTANK_AIR_FLAT_PER_INTERVAL.get();
 
         EssenceCatalog.invalidateCache();
 

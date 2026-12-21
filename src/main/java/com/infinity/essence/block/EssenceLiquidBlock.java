@@ -1,5 +1,6 @@
 package com.infinity.essence.block;
 
+import com.infinity.essence.compat.create.CreateBacktankCompat;
 import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.fluid.EssenceFluid;
 import com.infinity.essence.item.EssenceBucketItem;
@@ -39,6 +40,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -482,6 +484,12 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             if (xpToGive > 0) {
                 player.giveExperiencePoints(xpToGive);
             }
+        }
+
+        // 5. Optional Create Backtank pressurized air refill across all slots
+        if (ModConfigs.enableCreateBacktankRefill && ModList.get().isLoaded("create")) {
+            anyEffectEnabled = true;
+            CreateBacktankCompat.refillAllPlayerBacktanks(player);
         }
 
         if (anyEffectEnabled && level instanceof ServerLevel serverLevel) {
