@@ -26,13 +26,48 @@ import org.jetbrains.annotations.Nullable;
 
 public abstract class EssenceFluid extends BaseFlowingFluid {
 
+    public enum SourceKind {
+        BOUND,
+        BLANK,
+        PURIFIED
+    }
+
     public record PendingBoundData(
+            SourceKind kind,
             @Nullable ResourceLocation blockId,
             @Nullable ResourceLocation itemId,
             @Nullable CompoundTag extraNbt
     ) {
+        public PendingBoundData(@Nullable ResourceLocation blockId,
+                                @Nullable ResourceLocation itemId,
+                                @Nullable CompoundTag extraNbt) {
+            this(SourceKind.BOUND, blockId, itemId, extraNbt);
+        }
+
+        public static PendingBoundData bound(@Nullable ResourceLocation blockId,
+                                             @Nullable ResourceLocation itemId,
+                                             @Nullable CompoundTag extraNbt) {
+            return new PendingBoundData(SourceKind.BOUND, blockId, itemId, extraNbt);
+        }
+
+        public static PendingBoundData blank() {
+            return new PendingBoundData(SourceKind.BLANK, null, null, null);
+        }
+
+        public static PendingBoundData purified() {
+            return new PendingBoundData(SourceKind.PURIFIED, null, null, null);
+        }
+
         public boolean hasTarget() {
-            return blockId != null || itemId != null;
+            return kind == SourceKind.BOUND && (blockId != null || itemId != null);
+        }
+
+        public boolean isBlank() {
+            return kind == SourceKind.BLANK;
+        }
+
+        public boolean isPurified() {
+            return kind == SourceKind.PURIFIED;
         }
     }
 
@@ -73,6 +108,12 @@ public abstract class EssenceFluid extends BaseFlowingFluid {
 
     @Override
     protected FluidState getNewLiquid(Level level, BlockPos pos, BlockState state) {
+        // Easter egg: ONLY purified (unbound & not from Blank Bucket, e.g. pumped by Create Mechanical Pump)
+        // Essence behaves like infinite Water when >= 2 purified source blocks are horizontally adjacent!
+        if (ModConfigs.unboundEssenceInfiniteSource && canFormPurifiedInfiniteSource(level, pos)) {
+            return this.getSource(false);
+        }
+
         FluidState result = super.getNewLiquid(level, pos, state);
         int range = getConfiguredRange(level);
         if (range >= 4 && range <= 6
@@ -83,6 +124,34 @@ public abstract class EssenceFluid extends BaseFlowingFluid {
             return this.getFlowing(range, false);
         }
         return result;
+    }
+
+    private boolean canFormPurifiedInfiniteSource(Level level, BlockPos pos) {
+        int purifiedSources = 0;
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            BlockPos adjPos = pos.relative(dir);
+            FluidState adjFluid = level.getFluidState(adjPos);
+            if (adjFluid.getType().isSame(this) && adjFluid.isSource()) {
+                BlockEntity adjBe = level.getBlockEntity(adjPos);
+                if (adjBe instanceof EssenceFluidBlockEntity essenceBe && essenceBe.isPurifiedInfiniteSource()) {
+                    purifiedSources++;
+                }
+            }
+        }
+        if (purifiedSources < 2) {
+            return false;
+        }
+        BlockPos belowPos = pos.below();
+        BlockState belowState = level.getBlockState(belowPos);
+        if (belowState.isSolid()) {
+            return true;
+        }
+        FluidState belowFluid = level.getFluidState(belowPos);
+        if (belowFluid.getType().isSame(this) && belowFluid.isSource()) {
+            BlockEntity belowBe = level.getBlockEntity(belowPos);
+            return belowBe instanceof EssenceFluidBlockEntity essenceBe && essenceBe.isPurifiedInfiniteSource();
+        }
+        return false;
     }
 
     @Override
@@ -119,13 +188,16 @@ public abstract class EssenceFluid extends BaseFlowingFluid {
 
         PendingBoundData previous = PENDING_BOUND_DATA.get();
         try {
-            if (inherited != null && inherited.hasTarget()) {
+            if (inherited != null) {
                 PENDING_BOUND_DATA.set(inherited);
             }
             super.spreadTo(level, pos, blockState, direction, fluidState);
-            if (inherited != null && inherited.hasTarget()
-                    && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && !be.hasBoundTarget()) {
-                be.setBoundData(inherited.blockId(), inherited.itemId(), inherited.extraNbt());
+            if (inherited != null && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
+                if (inherited.hasTarget() && !be.hasBoundTarget()) {
+                    be.setBoundData(inherited.blockId(), inherited.itemId(), inherited.extraNbt());
+                } else if (inherited.isBlank() && !be.hasBoundTarget()) {
+                    be.setBlankSource();
+                }
             }
         } finally {
             if (previous != null) {
@@ -160,8 +232,13 @@ public abstract class EssenceFluid extends BaseFlowingFluid {
 
     @Nullable
     private static PendingBoundData readFromBlockEntity(@Nullable BlockEntity be) {
-        if (be instanceof EssenceFluidBlockEntity essenceBe && essenceBe.hasBoundTarget()) {
-            return new PendingBoundData(essenceBe.getBoundBlockId(), essenceBe.getBoundItemId(), essenceBe.getBoundExtraNbt());
+        if (be instanceof EssenceFluidBlockEntity essenceBe) {
+            if (essenceBe.hasBoundTarget()) {
+                return PendingBoundData.bound(essenceBe.getBoundBlockId(), essenceBe.getBoundItemId(), essenceBe.getBoundExtraNbt());
+            }
+            if (essenceBe.isBlankSource()) {
+                return PendingBoundData.blank();
+            }
         }
         return null;
     }

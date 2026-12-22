@@ -4,6 +4,7 @@ import com.infinity.essence.compat.create.CreateBacktankCompat;
 import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.fluid.EssenceFluid;
 import com.infinity.essence.item.EssenceBucketItem;
+import com.infinity.essence.registry.ModBlockEntities;
 import com.infinity.essence.registry.ModBlocks;
 import com.infinity.essence.registry.ModFluids;
 import com.infinity.essence.util.DurabilityRepairHelper;
@@ -37,6 +38,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.phys.AABB;
@@ -68,9 +71,19 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
         return new EssenceFluidBlockEntity(pos, state);
     }
 
+    @Nullable
+    @Override
+    @SuppressWarnings("unchecked")
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide || type != ModBlockEntities.ESSENCE_FLUID_BE.get()) {
+            return null;
+        }
+        return (BlockEntityTicker<T>) (BlockEntityTicker<EssenceFluidBlockEntity>) EssenceFluidBlockEntity::serverTick;
+    }
+
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
-        applyPendingOrInheritedData(level, pos);
+        applyPendingOrInheritedData(level, pos, state);
         // IMPORTANT: Do NOT call setBlockAndUpdate(pos, ESSENCE_CRYSTAL_BLOCK) synchronously inside onPlace(),
         // because LevelChunk#setBlockState will overwrite our newly created EssenceCrystalBlockEntity with
         // an EssenceFluidBlockEntity right after onPlace() returns!
@@ -181,15 +194,33 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
         return false;
     }
 
-    private void applyPendingOrInheritedData(Level level, BlockPos pos) {
-        if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && !be.hasBoundTarget()) {
+    private void applyPendingOrInheritedData(Level level, BlockPos pos, BlockState state) {
+        if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
             EssenceFluid.PendingBoundData pending = EssenceFluid.PENDING_BOUND_DATA.get();
-            if (pending != null && pending.hasTarget()) {
-                be.setBoundData(pending.blockId(), pending.itemId(), pending.extraNbt());
-            } else {
+            if (pending != null) {
+                if (pending.hasTarget()) {
+                    if (!be.hasBoundTarget()) {
+                        be.setBoundData(pending.blockId(), pending.itemId(), pending.extraNbt());
+                    }
+                } else if (pending.isBlank()) {
+                    be.setBlankSource();
+                } else if (pending.isPurified()) {
+                    be.setPurifiedSource();
+                }
+                return;
+            }
+            // Only flowing cells (LEVEL > 0) inherit from adjacent Essence blocks;
+            // source blocks (LEVEL == 0) placed without pending data (e.g., Create Hose Pulley / Pipe / Infinite Water)
+            // intentionally remain purified unbound Essence so the infinite-water Easter egg works cleanly!
+            boolean isFlowing = state.hasProperty(LEVEL) && state.getValue(LEVEL) > 0;
+            if (isFlowing && !be.hasBoundTarget() && !be.isBlankSource()) {
                 EssenceFluid.PendingBoundData near = EssenceFluid.findBoundDataNear(level, pos, null);
-                if (near != null && near.hasTarget()) {
-                    be.setBoundData(near.blockId(), near.itemId(), near.extraNbt());
+                if (near != null) {
+                    if (near.hasTarget()) {
+                        be.setBoundData(near.blockId(), near.itemId(), near.extraNbt());
+                    } else if (near.isBlank()) {
+                        be.setBlankSource();
+                    }
                 }
             }
         }
@@ -392,10 +423,15 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             ResourceLocation boundBlockId = null;
             ResourceLocation boundItemId = null;
             CompoundTag boundExtraNbt = null;
-            if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && be.hasBoundTarget()) {
-                boundBlockId = be.getBoundBlockId();
-                boundItemId = be.getBoundItemId();
-                boundExtraNbt = be.getBoundExtraNbt();
+            boolean isBlankSource = false;
+            if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
+                if (be.hasBoundTarget()) {
+                    boundBlockId = be.getBoundBlockId();
+                    boundItemId = be.getBoundItemId();
+                    boundExtraNbt = be.getBoundExtraNbt();
+                } else if (be.isBlankSource()) {
+                    isBlankSource = true;
+                }
             }
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL_IMMEDIATE);
             if (boundBlockId != null) {
@@ -404,7 +440,10 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             if (boundItemId != null) {
                 return EssenceBucketItem.createBoundItemBucket(boundItemId, boundExtraNbt);
             }
-            return EssenceBucketItem.createUnboundFallback();
+            if (isBlankSource) {
+                return EssenceBucketItem.createUnboundFallback();
+            }
+            return EssenceBucketItem.createPurifiedEssenceBucket();
         }
         return ItemStack.EMPTY;
     }

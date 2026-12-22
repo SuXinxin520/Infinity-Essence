@@ -2,6 +2,7 @@
   "itemGroup.infinity_essence": "Infinity Essence",
   "item.infinity_essence.blank_essence_bucket": "Blank Essence Bucket",
   "item.infinity_essence.essence_bucket": "Essence Bucket",
+  "item.infinity_essence.pure_essence_bucket": "Purified Essence Bucket",
   "item.infinity_essence.essence_bucket.suffix": "Essence Bucket",
   "item.infinity_essence.fused_essence_bucket": "Fused Essence Bucket",
   "item.infinity_essence.ultimate_essence_bucket": "Ultimate Fused Essence Bucket",
@@ -12,9 +13,15 @@
   "block.infinity_essence.essence_crystal": "Essence Crystal Block",
   "fluid.infinity_essence.essence": "Essence",
 
-  "tooltip.infinity_essence.blank_bucket.line1": "Unbound blank essence vessel",
+  "tooltip.infinity_essence.blank_bucket.line1": "Unbound Essence Bucket — pour out unbound Essence (returns empty bucket; scoop back to restore)",
   "tooltip.infinity_essence.blank_bucket.line2": "Craft shapelessly with %s identical block(s) or item(s) to bind",
   "tooltip.infinity_essence.blank_bucket.line3": "Hold Lava Bucket + /essence to buy, or Bound Bucket + /essence copy",
+
+  "tooltip.infinity_essence.pure_bucket.easter_egg": "★ Easter Egg: Pump-purified Essence behaves like infinite Water (2+ adjacent sources)",
+  "tooltip.infinity_essence.pure_bucket.plain": "Purified unbound Essence (no water solidification; keeps recovery/combat/Create effects)",
+  "tooltip.infinity_essence.pure_bucket.note": "Cannot bind or copy, and won't solidify with water, while keeping all recovery & Create effects",
+  "tooltip.infinity_essence.special.bone_meal": "✦ Source Aura: Hydrates %sx%s farmland (no water needed) & accelerates crops",
+  "tooltip.infinity_essence.special.clock": "✦ Source Aura: Accelerates machines & blocks in %sx%sx%s cube (%sx speed)",
 
   "tooltip.infinity_essence.bound_bucket.target_block": "Bound Block: %s",
   "tooltip.infinity_essence.bound_bucket.target_item": "Bound Item: %s (Non-Block)",
@@ -202,5 +209,19 @@
   "infinity_essence.configuration.enableCreateBacktankRefill": "Enable Backtank Air Refill",
   "infinity_essence.configuration.refillBacktanksInContainers": "Refill Backtanks Inside Backpacks & Containers",
   "infinity_essence.configuration.backtankAirPercentPerInterval": "Backtank Max Air Refill %",
-  "infinity_essence.configuration.backtankAirFlatPerInterval": "Flat Backtank Air Refill"
+  "infinity_essence.configuration.backtankAirFlatPerInterval": "Flat Backtank Air Refill",
+
+  "infinity_essence.configuration.special_essence": "9. Special Essence & Easter Eggs",
+  "infinity_essence.configuration.unboundEssenceInfiniteSource": "Purified Essence Infinite Water Easter Egg",
+  "infinity_essence.configuration.enableBoneMealEssenceEffect": "Enable Bone Meal Irrigation & Growth",
+  "infinity_essence.configuration.boneMealRadius": "Bone Meal Aura Radius",
+  "infinity_essence.configuration.boneMealIntervalTicks": "Bone Meal Trigger Interval (Ticks)",
+  "infinity_essence.configuration.boneMealGrowthTicksPerInterval": "Bone Meal Extra Random Ticks",
+  "infinity_essence.configuration.boneMealDirectApplyChance": "Bone Meal Direct Apply Chance",
+  "infinity_essence.configuration.enableClockEssenceEffect": "Enable Clock Time Acceleration",
+  "infinity_essence.configuration.clockRadius": "Clock Aura Radius",
+  "infinity_essence.configuration.clockBlockEntityExtraTicks": "Clock Extra BlockEntity Ticks",
+  "infinity_essence.configuration.clockRandomTickExtraAttempts": "Clock Extra Random Tick Strength",
+  "infinity_essence.configuration.clockAllowStacking": "Allow Overlapping Clock Stacking",
+  "infinity_essence.configuration.clockBlacklistedBlocks": "Clock Acceleration Blacklisted Blocks"
 }

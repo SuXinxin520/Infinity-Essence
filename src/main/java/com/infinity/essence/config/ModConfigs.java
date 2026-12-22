@@ -179,6 +179,20 @@ public class ModConfigs {
     private static final ModConfigSpec.DoubleValue BACKTANK_AIR_PERCENT_PER_INTERVAL;
     private static final ModConfigSpec.DoubleValue BACKTANK_AIR_FLAT_PER_INTERVAL;
 
+    // ==================== 9. 专属原液与彩蛋效果设置 ====================
+    private static final ModConfigSpec.BooleanValue UNBOUND_ESSENCE_INFINITE_SOURCE;
+    private static final ModConfigSpec.BooleanValue ENABLE_BONE_MEAL_ESSENCE_EFFECT;
+    private static final ModConfigSpec.IntValue BONE_MEAL_RADIUS;
+    private static final ModConfigSpec.IntValue BONE_MEAL_INTERVAL_TICKS;
+    private static final ModConfigSpec.IntValue BONE_MEAL_GROWTH_TICKS_PER_INTERVAL;
+    private static final ModConfigSpec.DoubleValue BONE_MEAL_DIRECT_APPLY_CHANCE;
+    private static final ModConfigSpec.BooleanValue ENABLE_CLOCK_ESSENCE_EFFECT;
+    private static final ModConfigSpec.IntValue CLOCK_RADIUS;
+    private static final ModConfigSpec.IntValue CLOCK_BLOCK_ENTITY_EXTRA_TICKS;
+    private static final ModConfigSpec.IntValue CLOCK_RANDOM_TICK_EXTRA_ATTEMPTS;
+    private static final ModConfigSpec.BooleanValue CLOCK_ALLOW_STACKING;
+    private static final ModConfigSpec.ConfigValue<List<? extends String>> CLOCK_BLACKLISTED_BLOCKS;
+
     static {
         // 1. 指令与独立经验机制
         BUILDER.comment(
@@ -667,6 +681,81 @@ public class ModConfigs {
                 .defineInRange("backtankAirFlatPerInterval", 0.0, 0.0, 100000.0);
 
         BUILDER.pop();
+
+        // 9. 专属原液与彩蛋效果
+        BUILDER.comment(
+                "==========================================",
+                "9. 专属原液与彩蛋效果设置（全部支持热加载）",
+                "含：纯粹原液无限水彩蛋、骨粉原液 9×9 灌溉催熟、时钟原液 9×9×9 时间加速。",
+                "=========================================="
+        ).translation("infinity_essence.configuration.special_essence").push("special_essence");
+
+        UNBOUND_ESSENCE_INFINITE_SOURCE = BUILDER
+                .comment("【彩蛋】经流体泵浦（如机械动力动力泵/流体管道）提纯得到的「纯粹原液」是否拥有无限水特性（默认 true；≥2 个水平相邻纯粹原液源头自动再生新源头，不影响已绑定原液与直接倒出的空白原液）")
+                .translation("infinity_essence.configuration.unboundEssenceInfiniteSource")
+                .define("unboundEssenceInfiniteSource", true);
+
+        ENABLE_BONE_MEAL_ESSENCE_EFFECT = BUILDER
+                .comment("启用「骨粉-原液桶」源头专属效果（默认 true）：像原版水一样灌溉周围耕地，并加速耕地上作物生长")
+                .translation("infinity_essence.configuration.enableBoneMealEssenceEffect")
+                .define("enableBoneMealEssenceEffect", true);
+
+        BONE_MEAL_RADIUS = BUILDER
+                .comment("骨粉原液源头影响正方形半径（默认 4，即以源头为中心的 9×9 正方形，与原版水灌溉范围一致）")
+                .translation("infinity_essence.configuration.boneMealRadius")
+                .defineInRange("boneMealRadius", 4, 1, 8);
+
+        BONE_MEAL_INTERVAL_TICKS = BUILDER
+                .comment("骨粉原液源头触发灌溉与加速生长的间隔游戏刻数（默认 20 刻）")
+                .translation("infinity_essence.configuration.boneMealIntervalTicks")
+                .defineInRange("boneMealIntervalTicks", 20, 1, 1200);
+
+        BONE_MEAL_GROWTH_TICKS_PER_INTERVAL = BUILDER
+                .comment("骨粉原液每周期对范围内作物额外触发的随机刻生长次数（默认 2）")
+                .translation("infinity_essence.configuration.boneMealGrowthTicksPerInterval")
+                .defineInRange("boneMealGrowthTicksPerInterval", 2, 0, 32);
+
+        BONE_MEAL_DIRECT_APPLY_CHANCE = BUILDER
+                .comment("骨粉原液每周期对每株未成熟作物直接施加一次骨粉催熟的概率（默认 0.25 即 25%）")
+                .translation("infinity_essence.configuration.boneMealDirectApplyChance")
+                .defineInRange("boneMealDirectApplyChance", 0.25, 0.0, 1.0);
+
+        ENABLE_CLOCK_ESSENCE_EFFECT = BUILDER
+                .comment("启用「时钟-原液桶」源头专属效果（默认 true）：以源头为中心对 9×9×9 正方体空间内机器与方块进行时间加速（参考加速火把与时间洪流怀表）")
+                .translation("infinity_essence.configuration.enableClockEssenceEffect")
+                .define("enableClockEssenceEffect", true);
+
+        CLOCK_RADIUS = BUILDER
+                .comment("时钟原液源头影响正方体半径（默认 4，即以源头为中心的 9×9×9 正方体）")
+                .translation("infinity_essence.configuration.clockRadius")
+                .defineInRange("clockRadius", 4, 1, 8);
+
+        CLOCK_BLOCK_ENTITY_EXTRA_TICKS = BUILDER
+                .comment("时钟原液每游戏刻对范围内方块实体（熔炉/机器/机械动力设备等）额外执行的刻数（默认 8，即总计 9 倍速；0=不加速方块实体）")
+                .translation("infinity_essence.configuration.clockBlockEntityExtraTicks")
+                .defineInRange("clockBlockEntityExtraTicks", 8, 0, 64);
+
+        CLOCK_RANDOM_TICK_EXTRA_ATTEMPTS = BUILDER
+                .comment("时钟原液每游戏刻对范围内随机刻方块（作物/树苗/紫水晶/铜氧化等）的额外加速强度（默认 4；0=不加速随机刻）")
+                .translation("infinity_essence.configuration.clockRandomTickExtraAttempts")
+                .defineInRange("clockRandomTickExtraAttempts", 4, 0, 32);
+
+        CLOCK_ALLOW_STACKING = BUILDER
+                .comment("多个时钟原液源头范围重叠时是否允许叠加加速（默认 false 防卡顿；开启后单格最高叠加至 64 额外刻）")
+                .translation("infinity_essence.configuration.clockAllowStacking")
+                .define("clockAllowStacking", false);
+
+        CLOCK_BLACKLISTED_BLOCKS = BUILDER
+                .comment("时钟原液时间加速黑名单方块 ID 列表（内置已自动排除原液自身与流体；可在此补充不想被加速的模组方块）")
+                .translation("infinity_essence.configuration.clockBlacklistedBlocks")
+                .defineListAllowEmpty(
+                        "clockBlacklistedBlocks",
+                        List.of(),
+                        () -> "",
+                        obj -> obj instanceof String s && ResourceLocation.tryParse(s) != null
+                );
+
+        BUILDER.pop();
     }
 
     public static final ModConfigSpec SPEC = BUILDER.build();
@@ -758,6 +847,19 @@ public class ModConfigs {
     public static boolean refillBacktanksInContainers = true;
     public static double backtankAirPercentPerInterval = 0.10;
     public static double backtankAirFlatPerInterval = 0.0;
+
+    public static boolean unboundEssenceInfiniteSource = true;
+    public static boolean enableBoneMealEssenceEffect = true;
+    public static int boneMealRadius = 4;
+    public static int boneMealIntervalTicks = 20;
+    public static int boneMealGrowthTicksPerInterval = 2;
+    public static double boneMealDirectApplyChance = 0.25;
+    public static boolean enableClockEssenceEffect = true;
+    public static int clockRadius = 4;
+    public static int clockBlockEntityExtraTicks = 8;
+    public static int clockRandomTickExtraAttempts = 4;
+    public static boolean clockAllowStacking = false;
+    public static Set<ResourceLocation> clockBlacklistedBlocks = new HashSet<>();
 
     public static void setClientVisualRefreshCallback(Runnable callback) {
         clientVisualRefreshCallback = callback;
@@ -855,6 +957,19 @@ public class ModConfigs {
         backtankAirPercentPerInterval = BACKTANK_AIR_PERCENT_PER_INTERVAL.get();
         backtankAirFlatPerInterval = BACKTANK_AIR_FLAT_PER_INTERVAL.get();
 
+        unboundEssenceInfiniteSource = UNBOUND_ESSENCE_INFINITE_SOURCE.get();
+        enableBoneMealEssenceEffect = ENABLE_BONE_MEAL_ESSENCE_EFFECT.get();
+        boneMealRadius = Math.max(1, Math.min(8, BONE_MEAL_RADIUS.get()));
+        boneMealIntervalTicks = Math.max(1, BONE_MEAL_INTERVAL_TICKS.get());
+        boneMealGrowthTicksPerInterval = Math.max(0, BONE_MEAL_GROWTH_TICKS_PER_INTERVAL.get());
+        boneMealDirectApplyChance = Math.max(0.0, Math.min(1.0, BONE_MEAL_DIRECT_APPLY_CHANCE.get()));
+        enableClockEssenceEffect = ENABLE_CLOCK_ESSENCE_EFFECT.get();
+        clockRadius = Math.max(1, Math.min(8, CLOCK_RADIUS.get()));
+        clockBlockEntityExtraTicks = Math.max(0, Math.min(64, CLOCK_BLOCK_ENTITY_EXTRA_TICKS.get()));
+        clockRandomTickExtraAttempts = Math.max(0, Math.min(32, CLOCK_RANDOM_TICK_EXTRA_ATTEMPTS.get()));
+        clockAllowStacking = CLOCK_ALLOW_STACKING.get();
+        clockBlacklistedBlocks = parseIdList(CLOCK_BLACKLISTED_BLOCKS.get());
+
         EssenceCatalog.invalidateCache();
 
         if (previousTheme != colorTheme && clientVisualRefreshCallback != null) {
@@ -950,6 +1065,10 @@ public class ModConfigs {
 
     public static boolean isBlacklisted(@Nullable ResourceLocation id) {
         return enableBlacklist && id != null && blacklistedIds.contains(id);
+    }
+
+    public static boolean isClockBlacklisted(@Nullable ResourceLocation id) {
+        return id != null && clockBlacklistedBlocks.contains(id);
     }
 
     public static boolean shouldPreserveBlockNbt(@Nullable ResourceLocation blockId) {

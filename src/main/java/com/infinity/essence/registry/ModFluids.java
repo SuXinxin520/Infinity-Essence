@@ -1,12 +1,18 @@
 package com.infinity.essence.registry;
 
 import com.infinity.essence.InfinityEssenceMod;
+import com.infinity.essence.block.EssenceFluidBlockEntity;
 import com.infinity.essence.block.EssenceLiquidBlock;
+import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.fluid.EssenceFluid;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.common.SoundActions;
@@ -40,7 +46,15 @@ public class ModFluids {
                     .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL)
                     .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY)
                     .sound(SoundActions.FLUID_VAPORIZE, SoundEvents.AMETHYST_BLOCK_CHIME)
-            ));
+            ) {
+                @Override
+                public boolean canHydrate(FluidState state, BlockGetter getter, BlockPos pos, BlockState source, BlockPos sourcePos) {
+                    if (!ModConfigs.enableBoneMealEssenceEffect || !state.isSource()) {
+                        return false;
+                    }
+                    return getter.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && be.isBoneMealEssence();
+                }
+            });
 
     public static final DeferredHolder<Fluid, FlowingFluid> ESSENCE_SOURCE = FLUIDS.register("essence_source",
             () -> new EssenceFluid.Source(essenceFluidProperties()));

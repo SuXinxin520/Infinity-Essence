@@ -74,6 +74,10 @@ public class EssenceBucketItem extends BucketItem {
         return new ItemStack(ModItems.BLANK_ESSENCE_BUCKET.get());
     }
 
+    public static ItemStack createPurifiedEssenceBucket() {
+        return new ItemStack(ModItems.ESSENCE_BUCKET.get());
+    }
+
     @Nullable
     public static ResourceLocation getBoundBlockId(ItemStack stack) {
         return stack.get(ModDataComponents.BOUND_BLOCK.get());
@@ -118,7 +122,7 @@ public class EssenceBucketItem extends BucketItem {
                 return EssenceVisuals.styledName(item.getDescription().getString() + "-" + suffix);
             }
         }
-        String fallback = Component.translatable(getDescriptionId(stack)).getString();
+        String fallback = Component.translatable("item.infinity_essence.pure_essence_bucket").getString();
         return EssenceVisuals.styledName(fallback);
     }
 
@@ -132,12 +136,19 @@ public class EssenceBucketItem extends BucketItem {
         EssenceFluid.PendingBoundData prev = EssenceFluid.PENDING_BOUND_DATA.get();
         try {
             if (boundBlockId != null || boundItemId != null) {
-                EssenceFluid.PENDING_BOUND_DATA.set(new EssenceFluid.PendingBoundData(boundBlockId, boundItemId, extraNbt));
+                EssenceFluid.PENDING_BOUND_DATA.set(EssenceFluid.PendingBoundData.bound(boundBlockId, boundItemId, extraNbt));
+            } else {
+                EssenceFluid.PENDING_BOUND_DATA.set(EssenceFluid.PendingBoundData.purified());
             }
             boolean placed = super.emptyContents(player, level, pos, hitResult, container);
-            if (placed && (boundBlockId != null || boundItemId != null)
-                    && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && !be.hasBoundTarget()) {
-                be.setBoundData(boundBlockId, boundItemId, extraNbt);
+            if (placed && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
+                if (boundBlockId != null || boundItemId != null) {
+                    if (!be.hasBoundTarget()) {
+                        be.setBoundData(boundBlockId, boundItemId, extraNbt);
+                    }
+                } else {
+                    be.setPurifiedSource();
+                }
             }
             return placed;
         } finally {
@@ -154,9 +165,14 @@ public class EssenceBucketItem extends BucketItem {
         super.checkExtraContent(player, level, containerStack, pos);
         ResourceLocation boundBlockId = getBoundBlockId(containerStack);
         ResourceLocation boundItemId = getBoundItemId(containerStack);
-        if ((boundBlockId != null || boundItemId != null)
-                && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && !be.hasBoundTarget()) {
-            be.setBoundData(boundBlockId, boundItemId, getBoundExtraNbt(containerStack));
+        if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
+            if (boundBlockId != null || boundItemId != null) {
+                if (!be.hasBoundTarget()) {
+                    be.setBoundData(boundBlockId, boundItemId, getBoundExtraNbt(containerStack));
+                }
+            } else {
+                be.setPurifiedSource();
+            }
         }
     }
 
@@ -195,6 +211,25 @@ public class EssenceBucketItem extends BucketItem {
                     ? "tooltip.infinity_essence.bound_bucket.water_crystal"
                     : "tooltip.infinity_essence.bound_bucket.water_drop";
             tooltip.add(Component.translatable(modeKey, ModConfigs.nonBlockOutputMultiplier).withStyle(ChatFormatting.GRAY));
+
+            if (EssenceFluidBlockEntity.BONE_MEAL_ID.equals(boundItemId) && ModConfigs.enableBoneMealEssenceEffect) {
+                int size = ModConfigs.boneMealRadius * 2 + 1;
+                tooltip.add(Component.translatable("tooltip.infinity_essence.special.bone_meal", size, size)
+                        .withStyle(ChatFormatting.GREEN));
+            } else if (EssenceFluidBlockEntity.CLOCK_ID.equals(boundItemId) && ModConfigs.enableClockEssenceEffect) {
+                int size = ModConfigs.clockRadius * 2 + 1;
+                tooltip.add(Component.translatable("tooltip.infinity_essence.special.clock",
+                                size, size, size, ModConfigs.clockBlockEntityExtraTicks + 1)
+                        .withStyle(ChatFormatting.GOLD));
+            }
+        } else {
+            // Purified (pumped) unbound Essence bucket — Easter egg infinite-water state
+            tooltip.add(Component.translatable(ModConfigs.unboundEssenceInfiniteSource
+                            ? "tooltip.infinity_essence.pure_bucket.easter_egg"
+                            : "tooltip.infinity_essence.pure_bucket.plain")
+                    .withStyle(ChatFormatting.AQUA));
+            tooltip.add(Component.translatable("tooltip.infinity_essence.pure_bucket.note")
+                    .withStyle(ChatFormatting.GRAY));
         }
 
         if (ModConfigs.enablePlayerRecovery) {

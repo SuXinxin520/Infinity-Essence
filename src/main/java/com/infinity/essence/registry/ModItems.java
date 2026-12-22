@@ -16,7 +16,7 @@ public class ModItems {
             DeferredRegister.createItems(InfinityEssenceMod.MODID);
 
     public static final DeferredItem<Item> BLANK_ESSENCE_BUCKET = ITEMS.register("blank_essence_bucket",
-            () -> new BlankEssenceBucketItem(new Item.Properties().stacksTo(1)));
+            () -> new BlankEssenceBucketItem(ModFluids.ESSENCE_SOURCE.get(), new Item.Properties().stacksTo(1)));
 
     public static final DeferredItem<Item> ESSENCE_BUCKET = ITEMS.register("essence_bucket",
             () -> new EssenceBucketItem(ModFluids.ESSENCE_SOURCE.get(), new Item.Properties().stacksTo(1)));
