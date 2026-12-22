@@ -18,6 +18,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BonemealableBlock;
@@ -52,7 +53,6 @@ public class EssenceFluidBlockEntity extends BlockEntity {
 
     private static final int CLOCK_CACHE_REFRESH_INTERVAL = 20;
     private static final int CLOCK_MAX_STACKED_EXTRA_TICKS = 64;
-    private static final float CLOCK_RANDOM_TICK_PROBABILITY = 0.04f;
 
     /**
      * Per-server-tick acceleration budget tracker so overlapping Clock Essence sources
@@ -390,24 +390,30 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         }
 
         // 2. Accelerate randomly-ticking blocks (crops, saplings, budding amethyst, copper oxidation, etc.)
+        // Calibrated directly to vanilla GameRules.RULE_RANDOMTICKING / 4096.0 so extraAttempts = N
+        // means a true (N + 1)x vanilla random-tick rate (e.g., default 1 = true 2x speed).
         if (randomTickAttempts > 0 && !cache.cachedClockRandomBlocks.isEmpty()) {
-            RandomSource random = level.random;
-            for (BlockPos targetPos : cache.cachedClockRandomBlocks) {
-                int granted = claimClockBudget(targetPos, randomTickAttempts);
-                if (granted <= 0) {
-                    continue;
-                }
-                for (int i = 0; i < granted; i++) {
-                    if (random.nextFloat() < CLOCK_RANDOM_TICK_PROBABILITY) {
-                        BlockState current = level.getBlockState(targetPos);
-                        if (!current.isRandomlyTicking() || isClockSkippedBlock(current)) {
-                            break;
-                        }
-                        try {
-                            current.randomTick(level, targetPos, random);
-                        } catch (Throwable t) {
-                            InfinityEssenceMod.LOGGER.debug("Clock Essence skipped faulty randomTick at {}: {}", targetPos, t.toString());
-                            break;
+            int ruleSpeed = Math.max(0, level.getGameRules().getInt(GameRules.RULE_RANDOMTICKING));
+            if (ruleSpeed > 0) {
+                float baseRandomTickProb = ruleSpeed / 4096.0f;
+                RandomSource random = level.random;
+                for (BlockPos targetPos : cache.cachedClockRandomBlocks) {
+                    int granted = claimClockBudget(targetPos, randomTickAttempts);
+                    if (granted <= 0) {
+                        continue;
+                    }
+                    for (int i = 0; i < granted; i++) {
+                        if (random.nextFloat() < baseRandomTickProb) {
+                            BlockState current = level.getBlockState(targetPos);
+                            if (!current.isRandomlyTicking() || isClockSkippedBlock(current)) {
+                                break;
+                            }
+                            try {
+                                current.randomTick(level, targetPos, random);
+                            } catch (Throwable t) {
+                                InfinityEssenceMod.LOGGER.debug("Clock Essence skipped faulty randomTick at {}: {}", targetPos, t.toString());
+                                break;
+                            }
                         }
                     }
                 }

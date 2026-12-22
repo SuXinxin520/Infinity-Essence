@@ -642,9 +642,9 @@ public class ModConfigs {
                 .defineInRange("boneMealRadius", 4, 1, 8);
 
         BONE_MEAL_INTERVAL_TICKS = BUILDER
-                .comment("骨粉原液源头触发灌溉与加速生长的间隔游戏刻数（默认 20 刻）")
+                .comment("骨粉原液源头触发加速生长的间隔游戏刻数（默认 240 刻即 12 秒，上限 72000 刻；耕地湿润由流体原生机制随时维持，不受此间隔影响）")
                 .translation("infinity_essence.configuration.boneMealIntervalTicks")
-                .defineInRange("boneMealIntervalTicks", 20, 1, 1200);
+                .defineInRange("boneMealIntervalTicks", 240, 1, 72000);
 
         BONE_MEAL_GROWTH_TICKS_PER_INTERVAL = BUILDER
                 .comment("骨粉原液每周期对范围内作物额外触发的随机刻生长次数（默认 2）")
@@ -667,14 +667,14 @@ public class ModConfigs {
                 .defineInRange("clockRadius", 4, 1, 8);
 
         CLOCK_BLOCK_ENTITY_EXTRA_TICKS = BUILDER
-                .comment("时钟原液每游戏刻对范围内方块实体（熔炉/机器/模组设备等）额外执行的刻数（默认 8，即总计 9 倍速；0=不加速方块实体）")
+                .comment("时钟原液每游戏刻对范围内方块实体（熔炉/机器/模组设备等）额外执行的刻数（默认 1，即总计 2 倍速；填 N = 总计 N+1 倍速，0=不加速方块实体）")
                 .translation("infinity_essence.configuration.clockBlockEntityExtraTicks")
-                .defineInRange("clockBlockEntityExtraTicks", 8, 0, 64);
+                .defineInRange("clockBlockEntityExtraTicks", 1, 0, 64);
 
         CLOCK_RANDOM_TICK_EXTRA_ATTEMPTS = BUILDER
-                .comment("时钟原液每游戏刻对范围内随机刻方块（作物/树苗/紫水晶/铜氧化等）的额外加速强度（默认 4；0=不加速随机刻）")
+                .comment("时钟原液每游戏刻对范围内随机刻方块（作物/树苗/紫水晶/铜氧化等）的额外加速倍率（默认 1，即按当前 randomTickSpeed 额外补 1 倍 = 总计 2 倍速；填 N = 总计 N+1 倍速，0=不加速随机刻）")
                 .translation("infinity_essence.configuration.clockRandomTickExtraAttempts")
-                .defineInRange("clockRandomTickExtraAttempts", 4, 0, 32);
+                .defineInRange("clockRandomTickExtraAttempts", 1, 0, 64);
 
         CLOCK_ALLOW_STACKING = BUILDER
                 .comment("多个时钟原液源头范围重叠时是否允许叠加加速（默认 false 防卡顿；开启后单格最高叠加至 64 额外刻）")
@@ -921,13 +921,13 @@ public class ModConfigs {
 
     public static boolean enableBoneMealEssenceEffect = true;
     public static int boneMealRadius = 4;
-    public static int boneMealIntervalTicks = 20;
+    public static int boneMealIntervalTicks = 240;
     public static int boneMealGrowthTicksPerInterval = 2;
     public static double boneMealDirectApplyChance = 0.25;
     public static boolean enableClockEssenceEffect = true;
     public static int clockRadius = 4;
-    public static int clockBlockEntityExtraTicks = 8;
-    public static int clockRandomTickExtraAttempts = 4;
+    public static int clockBlockEntityExtraTicks = 1;
+    public static int clockRandomTickExtraAttempts = 1;
     public static boolean clockAllowStacking = false;
     public static Set<ResourceLocation> clockBlacklistedBlocks = new HashSet<>();
     public static boolean enableMilkEssenceEffect = true;
