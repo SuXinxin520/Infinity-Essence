@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "infinity_essence:item/blank_essence_bucket_base",
+    "layer1": "infinity_essence:item/blank_essence_bucket_rim"
+  }
+}
