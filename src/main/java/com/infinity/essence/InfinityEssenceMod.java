@@ -16,6 +16,9 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.fluids.capability.wrappers.FluidBucketWrapper;
 import org.slf4j.Logger;
 
 @Mod(InfinityEssenceMod.MODID)
@@ -34,6 +37,7 @@ public class InfinityEssenceMod {
         ModCreativeTabs.register(modEventBus);
 
         modEventBus.addListener(this::onCommonSetup);
+        modEventBus.addListener(this::onRegisterCapabilities);
 
         modContainer.registerConfig(ModConfig.Type.COMMON, ModConfigs.SPEC);
 
@@ -46,5 +50,16 @@ public class InfinityEssenceMod {
 
     private void onCommonSetup(final FMLCommonSetupEvent event) {
         event.enqueueWork(ModFluids::registerFluidInteractions);
+    }
+
+    private void onRegisterCapabilities(final RegisterCapabilitiesEvent event) {
+        // NeoForge only auto-registers FluidBucketWrapper for exact BucketItem.class (not subclasses).
+        // Registering it on BlankEssenceBucketItem enables native interaction with Create's Creative Fluid Tank,
+        // Fluid Tanks, Item Drains, Spouts, and all other modded fluid containers.
+        event.registerItem(
+                Capabilities.FluidHandler.ITEM,
+                (stack, ctx) -> new FluidBucketWrapper(stack),
+                ModItems.BLANK_ESSENCE_BUCKET.get()
+        );
     }
 }

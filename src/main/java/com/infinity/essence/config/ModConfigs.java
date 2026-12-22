@@ -597,10 +597,80 @@ public class ModConfigs {
 
         BUILDER.pop();
 
-        // 8. 机械动力联动
+        // 8. 专属原液效果
         BUILDER.comment(
                 "==========================================",
-                "8. 机械动力（Create）联动设置（未安装机械动力时自动跳过，全部支持热加载）",
+                "8. 专属原液效果设置（全部支持热加载）",
+                "含：骨粉原液 9×9 灌溉催熟、时钟原液 9×9×9 时间加速。",
+                "=========================================="
+        ).translation("infinity_essence.configuration.special_essence").push("special_essence");
+
+        ENABLE_BONE_MEAL_ESSENCE_EFFECT = BUILDER
+                .comment("启用「骨粉-原液桶」源头专属效果（默认 true）：像原版水一样灌溉周围耕地，并加速耕地上作物生长")
+                .translation("infinity_essence.configuration.enableBoneMealEssenceEffect")
+                .define("enableBoneMealEssenceEffect", true);
+
+        BONE_MEAL_RADIUS = BUILDER
+                .comment("骨粉原液源头影响正方形半径（默认 4，即以源头为中心的 9×9 正方形，与原版水灌溉范围一致）")
+                .translation("infinity_essence.configuration.boneMealRadius")
+                .defineInRange("boneMealRadius", 4, 1, 8);
+
+        BONE_MEAL_INTERVAL_TICKS = BUILDER
+                .comment("骨粉原液源头触发灌溉与加速生长的间隔游戏刻数（默认 20 刻）")
+                .translation("infinity_essence.configuration.boneMealIntervalTicks")
+                .defineInRange("boneMealIntervalTicks", 20, 1, 1200);
+
+        BONE_MEAL_GROWTH_TICKS_PER_INTERVAL = BUILDER
+                .comment("骨粉原液每周期对范围内作物额外触发的随机刻生长次数（默认 2）")
+                .translation("infinity_essence.configuration.boneMealGrowthTicksPerInterval")
+                .defineInRange("boneMealGrowthTicksPerInterval", 2, 0, 32);
+
+        BONE_MEAL_DIRECT_APPLY_CHANCE = BUILDER
+                .comment("骨粉原液每周期对每株未成熟作物直接施加一次骨粉催熟的概率（默认 0.25 即 25%）")
+                .translation("infinity_essence.configuration.boneMealDirectApplyChance")
+                .defineInRange("boneMealDirectApplyChance", 0.25, 0.0, 1.0);
+
+        ENABLE_CLOCK_ESSENCE_EFFECT = BUILDER
+                .comment("启用「时钟-原液桶」源头专属效果（默认 true）：以源头为中心对 9×9×9 正方体空间内机器与方块进行时间加速（参考加速火把与时间洪流怀表）")
+                .translation("infinity_essence.configuration.enableClockEssenceEffect")
+                .define("enableClockEssenceEffect", true);
+
+        CLOCK_RADIUS = BUILDER
+                .comment("时钟原液源头影响正方体半径（默认 4，即以源头为中心的 9×9×9 正方体）")
+                .translation("infinity_essence.configuration.clockRadius")
+                .defineInRange("clockRadius", 4, 1, 8);
+
+        CLOCK_BLOCK_ENTITY_EXTRA_TICKS = BUILDER
+                .comment("时钟原液每游戏刻对范围内方块实体（熔炉/机器/模组设备等）额外执行的刻数（默认 8，即总计 9 倍速；0=不加速方块实体）")
+                .translation("infinity_essence.configuration.clockBlockEntityExtraTicks")
+                .defineInRange("clockBlockEntityExtraTicks", 8, 0, 64);
+
+        CLOCK_RANDOM_TICK_EXTRA_ATTEMPTS = BUILDER
+                .comment("时钟原液每游戏刻对范围内随机刻方块（作物/树苗/紫水晶/铜氧化等）的额外加速强度（默认 4；0=不加速随机刻）")
+                .translation("infinity_essence.configuration.clockRandomTickExtraAttempts")
+                .defineInRange("clockRandomTickExtraAttempts", 4, 0, 32);
+
+        CLOCK_ALLOW_STACKING = BUILDER
+                .comment("多个时钟原液源头范围重叠时是否允许叠加加速（默认 false 防卡顿；开启后单格最高叠加至 64 额外刻）")
+                .translation("infinity_essence.configuration.clockAllowStacking")
+                .define("clockAllowStacking", false);
+
+        CLOCK_BLACKLISTED_BLOCKS = BUILDER
+                .comment("时钟原液时间加速黑名单方块 ID 列表（内置已自动排除原液自身与流体；可在此补充不想被加速的模组方块）")
+                .translation("infinity_essence.configuration.clockBlacklistedBlocks")
+                .defineListAllowEmpty(
+                        "clockBlacklistedBlocks",
+                        List.of(),
+                        () -> "",
+                        obj -> obj instanceof String s && ResourceLocation.tryParse(s) != null
+                );
+
+        BUILDER.pop();
+
+        // 9. 模组联动（置于最后）
+        BUILDER.comment(
+                "==========================================",
+                "9. 机械动力（Create）联动设置（未安装机械动力时自动跳过，全部支持热加载）",
                 "=========================================="
         ).translation("infinity_essence.configuration.create_compat").push("create_compat");
 
@@ -678,76 +748,6 @@ public class ModConfigs {
                 .comment("每周期额外固定回复的背罐压缩空气量（默认 0.0）")
                 .translation("infinity_essence.configuration.backtankAirFlatPerInterval")
                 .defineInRange("backtankAirFlatPerInterval", 0.0, 0.0, 100000.0);
-
-        BUILDER.pop();
-
-        // 9. 专属原液效果
-        BUILDER.comment(
-                "==========================================",
-                "9. 专属原液效果设置（全部支持热加载）",
-                "含：骨粉原液 9×9 灌溉催熟、时钟原液 9×9×9 时间加速。",
-                "=========================================="
-        ).translation("infinity_essence.configuration.special_essence").push("special_essence");
-
-        ENABLE_BONE_MEAL_ESSENCE_EFFECT = BUILDER
-                .comment("启用「骨粉-原液桶」源头专属效果（默认 true）：像原版水一样灌溉周围耕地，并加速耕地上作物生长")
-                .translation("infinity_essence.configuration.enableBoneMealEssenceEffect")
-                .define("enableBoneMealEssenceEffect", true);
-
-        BONE_MEAL_RADIUS = BUILDER
-                .comment("骨粉原液源头影响正方形半径（默认 4，即以源头为中心的 9×9 正方形，与原版水灌溉范围一致）")
-                .translation("infinity_essence.configuration.boneMealRadius")
-                .defineInRange("boneMealRadius", 4, 1, 8);
-
-        BONE_MEAL_INTERVAL_TICKS = BUILDER
-                .comment("骨粉原液源头触发灌溉与加速生长的间隔游戏刻数（默认 20 刻）")
-                .translation("infinity_essence.configuration.boneMealIntervalTicks")
-                .defineInRange("boneMealIntervalTicks", 20, 1, 1200);
-
-        BONE_MEAL_GROWTH_TICKS_PER_INTERVAL = BUILDER
-                .comment("骨粉原液每周期对范围内作物额外触发的随机刻生长次数（默认 2）")
-                .translation("infinity_essence.configuration.boneMealGrowthTicksPerInterval")
-                .defineInRange("boneMealGrowthTicksPerInterval", 2, 0, 32);
-
-        BONE_MEAL_DIRECT_APPLY_CHANCE = BUILDER
-                .comment("骨粉原液每周期对每株未成熟作物直接施加一次骨粉催熟的概率（默认 0.25 即 25%）")
-                .translation("infinity_essence.configuration.boneMealDirectApplyChance")
-                .defineInRange("boneMealDirectApplyChance", 0.25, 0.0, 1.0);
-
-        ENABLE_CLOCK_ESSENCE_EFFECT = BUILDER
-                .comment("启用「时钟-原液桶」源头专属效果（默认 true）：以源头为中心对 9×9×9 正方体空间内机器与方块进行时间加速（参考加速火把与时间洪流怀表）")
-                .translation("infinity_essence.configuration.enableClockEssenceEffect")
-                .define("enableClockEssenceEffect", true);
-
-        CLOCK_RADIUS = BUILDER
-                .comment("时钟原液源头影响正方体半径（默认 4，即以源头为中心的 9×9×9 正方体）")
-                .translation("infinity_essence.configuration.clockRadius")
-                .defineInRange("clockRadius", 4, 1, 8);
-
-        CLOCK_BLOCK_ENTITY_EXTRA_TICKS = BUILDER
-                .comment("时钟原液每游戏刻对范围内方块实体（熔炉/机器/机械动力设备等）额外执行的刻数（默认 8，即总计 9 倍速；0=不加速方块实体）")
-                .translation("infinity_essence.configuration.clockBlockEntityExtraTicks")
-                .defineInRange("clockBlockEntityExtraTicks", 8, 0, 64);
-
-        CLOCK_RANDOM_TICK_EXTRA_ATTEMPTS = BUILDER
-                .comment("时钟原液每游戏刻对范围内随机刻方块（作物/树苗/紫水晶/铜氧化等）的额外加速强度（默认 4；0=不加速随机刻）")
-                .translation("infinity_essence.configuration.clockRandomTickExtraAttempts")
-                .defineInRange("clockRandomTickExtraAttempts", 4, 0, 32);
-
-        CLOCK_ALLOW_STACKING = BUILDER
-                .comment("多个时钟原液源头范围重叠时是否允许叠加加速（默认 false 防卡顿；开启后单格最高叠加至 64 额外刻）")
-                .translation("infinity_essence.configuration.clockAllowStacking")
-                .define("clockAllowStacking", false);
-
-        CLOCK_BLACKLISTED_BLOCKS = BUILDER
-                .comment("时钟原液时间加速黑名单方块 ID 列表（内置已自动排除原液自身与流体；可在此补充不想被加速的模组方块）")
-                .translation("infinity_essence.configuration.clockBlacklistedBlocks")
-                .defineListAllowEmpty(
-                        "clockBlacklistedBlocks",
-                        List.of(),
-                        () -> "",
-                        obj -> obj instanceof String s && ResourceLocation.tryParse(s) != null
-                );
 
         BUILDER.pop();
     }

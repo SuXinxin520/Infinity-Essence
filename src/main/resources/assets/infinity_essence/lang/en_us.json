@@ -190,7 +190,20 @@
   "infinity_essence.configuration.visual": "7. Visual Theme",
   "infinity_essence.configuration.colorTheme": "Liquid & Text Color Theme",
 
-  "infinity_essence.configuration.create_compat": "8. Create Compat",
+  "infinity_essence.configuration.special_essence": "8. Special Essence Effects",
+  "infinity_essence.configuration.enableBoneMealEssenceEffect": "Enable Bone Meal Irrigation & Growth",
+  "infinity_essence.configuration.boneMealRadius": "Bone Meal Aura Radius",
+  "infinity_essence.configuration.boneMealIntervalTicks": "Bone Meal Trigger Interval (Ticks)",
+  "infinity_essence.configuration.boneMealGrowthTicksPerInterval": "Bone Meal Extra Random Ticks",
+  "infinity_essence.configuration.boneMealDirectApplyChance": "Bone Meal Direct Apply Chance",
+  "infinity_essence.configuration.enableClockEssenceEffect": "Enable Clock Time Acceleration",
+  "infinity_essence.configuration.clockRadius": "Clock Aura Radius",
+  "infinity_essence.configuration.clockBlockEntityExtraTicks": "Clock Extra BlockEntity Ticks",
+  "infinity_essence.configuration.clockRandomTickExtraAttempts": "Clock Extra Random Tick Strength",
+  "infinity_essence.configuration.clockAllowStacking": "Allow Overlapping Clock Stacking",
+  "infinity_essence.configuration.clockBlacklistedBlocks": "Clock Acceleration Blacklisted Blocks",
+
+  "infinity_essence.configuration.create_compat": "9. Create Compat",
   "infinity_essence.configuration.enableCreateDrillCompat": "Enable Mechanical Drill Optimization",
   "infinity_essence.configuration.drillOptimizeWithoutCollector": "Optimize Drill Without Collector",
   "infinity_essence.configuration.enableCreateWaterWheelCompat": "Enable Essence Water Wheel Boost",
@@ -205,18 +218,5 @@
   "infinity_essence.configuration.enableCreateBacktankRefill": "Enable Backtank Air Refill",
   "infinity_essence.configuration.refillBacktanksInContainers": "Refill Backtanks Inside Backpacks & Containers",
   "infinity_essence.configuration.backtankAirPercentPerInterval": "Backtank Max Air Refill %",
-  "infinity_essence.configuration.backtankAirFlatPerInterval": "Flat Backtank Air Refill",
-
-  "infinity_essence.configuration.special_essence": "9. Special Essence Effects",
-  "infinity_essence.configuration.enableBoneMealEssenceEffect": "Enable Bone Meal Irrigation & Growth",
-  "infinity_essence.configuration.boneMealRadius": "Bone Meal Aura Radius",
-  "infinity_essence.configuration.boneMealIntervalTicks": "Bone Meal Trigger Interval (Ticks)",
-  "infinity_essence.configuration.boneMealGrowthTicksPerInterval": "Bone Meal Extra Random Ticks",
-  "infinity_essence.configuration.boneMealDirectApplyChance": "Bone Meal Direct Apply Chance",
-  "infinity_essence.configuration.enableClockEssenceEffect": "Enable Clock Time Acceleration",
-  "infinity_essence.configuration.clockRadius": "Clock Aura Radius",
-  "infinity_essence.configuration.clockBlockEntityExtraTicks": "Clock Extra BlockEntity Ticks",
-  "infinity_essence.configuration.clockRandomTickExtraAttempts": "Clock Extra Random Tick Strength",
-  "infinity_essence.configuration.clockAllowStacking": "Allow Overlapping Clock Stacking",
-  "infinity_essence.configuration.clockBlacklistedBlocks": "Clock Acceleration Blacklisted Blocks"
+  "infinity_essence.configuration.backtankAirFlatPerInterval": "Flat Backtank Air Refill"
 }

@@ -190,7 +190,20 @@
   "infinity_essence.configuration.visual": "7. 视觉与配色主题",
   "infinity_essence.configuration.colorTheme": "液体与字体配色主题",
 
-  "infinity_essence.configuration.create_compat": "8. 机械动力联动",
+  "infinity_essence.configuration.special_essence": "8. 专属原液效果",
+  "infinity_essence.configuration.enableBoneMealEssenceEffect": "启用骨粉原液灌溉与催熟",
+  "infinity_essence.configuration.boneMealRadius": "骨粉原液影响半径（格）",
+  "infinity_essence.configuration.boneMealIntervalTicks": "骨粉原液触发周期（游戏刻）",
+  "infinity_essence.configuration.boneMealGrowthTicksPerInterval": "骨粉每周期额外随机刻次数",
+  "infinity_essence.configuration.boneMealDirectApplyChance": "骨粉每周期直接催熟概率",
+  "infinity_essence.configuration.enableClockEssenceEffect": "启用时钟原液时间加速",
+  "infinity_essence.configuration.clockRadius": "时钟原液影响半径（格）",
+  "infinity_essence.configuration.clockBlockEntityExtraTicks": "时钟每刻方块实体额外加速刻数",
+  "infinity_essence.configuration.clockRandomTickExtraAttempts": "时钟每刻随机刻加速强度",
+  "infinity_essence.configuration.clockAllowStacking": "允许多个时钟原液叠加加速",
+  "infinity_essence.configuration.clockBlacklistedBlocks": "时钟时间加速黑名单方块",
+
+  "infinity_essence.configuration.create_compat": "9. 机械动力联动",
   "infinity_essence.configuration.enableCreateDrillCompat": "启用动力钻头不摧毁优化",
   "infinity_essence.configuration.drillOptimizeWithoutCollector": "无收集器时也启用钻头优化",
   "infinity_essence.configuration.enableCreateWaterWheelCompat": "启用原液驱动水车加成",
@@ -205,18 +218,5 @@
   "infinity_essence.configuration.enableCreateBacktankRefill": "启用原液补充背罐压缩空气",
   "infinity_essence.configuration.refillBacktanksInContainers": "同时为背包与容器内背罐充气",
   "infinity_essence.configuration.backtankAirPercentPerInterval": "每周期背罐气量上限回复比例",
-  "infinity_essence.configuration.backtankAirFlatPerInterval": "每周期固定背罐气量回复",
-
-  "infinity_essence.configuration.special_essence": "9. 专属原液效果",
-  "infinity_essence.configuration.enableBoneMealEssenceEffect": "启用骨粉原液灌溉与催熟",
-  "infinity_essence.configuration.boneMealRadius": "骨粉原液影响半径（格）",
-  "infinity_essence.configuration.boneMealIntervalTicks": "骨粉原液触发周期（游戏刻）",
-  "infinity_essence.configuration.boneMealGrowthTicksPerInterval": "骨粉每周期额外随机刻次数",
-  "infinity_essence.configuration.boneMealDirectApplyChance": "骨粉每周期直接催熟概率",
-  "infinity_essence.configuration.enableClockEssenceEffect": "启用时钟原液时间加速",
-  "infinity_essence.configuration.clockRadius": "时钟原液影响半径（格）",
-  "infinity_essence.configuration.clockBlockEntityExtraTicks": "时钟每刻方块实体额外加速刻数",
-  "infinity_essence.configuration.clockRandomTickExtraAttempts": "时钟每刻随机刻加速强度",
-  "infinity_essence.configuration.clockAllowStacking": "允许多个时钟原液叠加加速",
-  "infinity_essence.configuration.clockBlacklistedBlocks": "时钟时间加速黑名单方块"
+  "infinity_essence.configuration.backtankAirFlatPerInterval": "每周期固定背罐气量回复"
 }
