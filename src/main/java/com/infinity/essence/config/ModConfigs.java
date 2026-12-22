@@ -179,8 +179,7 @@ public class ModConfigs {
     private static final ModConfigSpec.DoubleValue BACKTANK_AIR_PERCENT_PER_INTERVAL;
     private static final ModConfigSpec.DoubleValue BACKTANK_AIR_FLAT_PER_INTERVAL;
 
-    // ==================== 9. 专属原液与彩蛋效果设置 ====================
-    private static final ModConfigSpec.BooleanValue UNBOUND_ESSENCE_INFINITE_SOURCE;
+    // ==================== 9. 专属原液效果设置 ====================
     private static final ModConfigSpec.BooleanValue ENABLE_BONE_MEAL_ESSENCE_EFFECT;
     private static final ModConfigSpec.IntValue BONE_MEAL_RADIUS;
     private static final ModConfigSpec.IntValue BONE_MEAL_INTERVAL_TICKS;
@@ -682,18 +681,13 @@ public class ModConfigs {
 
         BUILDER.pop();
 
-        // 9. 专属原液与彩蛋效果
+        // 9. 专属原液效果
         BUILDER.comment(
                 "==========================================",
-                "9. 专属原液与彩蛋效果设置（全部支持热加载）",
-                "含：纯粹原液无限水彩蛋、骨粉原液 9×9 灌溉催熟、时钟原液 9×9×9 时间加速。",
+                "9. 专属原液效果设置（全部支持热加载）",
+                "含：骨粉原液 9×9 灌溉催熟、时钟原液 9×9×9 时间加速。",
                 "=========================================="
         ).translation("infinity_essence.configuration.special_essence").push("special_essence");
-
-        UNBOUND_ESSENCE_INFINITE_SOURCE = BUILDER
-                .comment("【彩蛋】经流体泵浦（如机械动力动力泵/流体管道）提纯得到的「纯粹原液」是否拥有无限水特性（默认 true；≥2 个水平相邻纯粹原液源头自动再生新源头，不影响已绑定原液与直接倒出的空白原液）")
-                .translation("infinity_essence.configuration.unboundEssenceInfiniteSource")
-                .define("unboundEssenceInfiniteSource", true);
 
         ENABLE_BONE_MEAL_ESSENCE_EFFECT = BUILDER
                 .comment("启用「骨粉-原液桶」源头专属效果（默认 true）：像原版水一样灌溉周围耕地，并加速耕地上作物生长")
@@ -848,7 +842,6 @@ public class ModConfigs {
     public static double backtankAirPercentPerInterval = 0.10;
     public static double backtankAirFlatPerInterval = 0.0;
 
-    public static boolean unboundEssenceInfiniteSource = true;
     public static boolean enableBoneMealEssenceEffect = true;
     public static int boneMealRadius = 4;
     public static int boneMealIntervalTicks = 20;
@@ -957,7 +950,6 @@ public class ModConfigs {
         backtankAirPercentPerInterval = BACKTANK_AIR_PERCENT_PER_INTERVAL.get();
         backtankAirFlatPerInterval = BACKTANK_AIR_FLAT_PER_INTERVAL.get();
 
-        unboundEssenceInfiniteSource = UNBOUND_ESSENCE_INFINITE_SOURCE.get();
         enableBoneMealEssenceEffect = ENABLE_BONE_MEAL_ESSENCE_EFFECT.get();
         boneMealRadius = Math.max(1, Math.min(8, BONE_MEAL_RADIUS.get()));
         boneMealIntervalTicks = Math.max(1, BONE_MEAL_INTERVAL_TICKS.get());

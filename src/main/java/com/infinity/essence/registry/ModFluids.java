@@ -68,7 +68,7 @@ public class ModFluids {
                 .levelDecreasePerBlock(2)
                 .tickRate(30)
                 .block(ModBlocks.ESSENCE_FLUID_BLOCK)
-                .bucket(ModItems.ESSENCE_BUCKET);
+                .bucket(ModItems.BLANK_ESSENCE_BUCKET);
     }
 
     /**

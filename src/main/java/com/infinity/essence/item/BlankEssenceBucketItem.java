@@ -45,7 +45,7 @@ public class BlankEssenceBucketItem extends BucketItem {
             EssenceFluid.PENDING_BOUND_DATA.set(EssenceFluid.PendingBoundData.blank());
             boolean placed = super.emptyContents(player, level, pos, hitResult, container);
             if (placed && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
-                be.setBlankSource();
+                be.clearBoundData();
             }
             return placed;
         } finally {
@@ -61,7 +61,7 @@ public class BlankEssenceBucketItem extends BucketItem {
     public void checkExtraContent(@Nullable Player player, Level level, ItemStack containerStack, BlockPos pos) {
         super.checkExtraContent(player, level, containerStack, pos);
         if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && !be.hasBoundTarget()) {
-            be.setBlankSource();
+            be.clearBoundData();
         }
     }
 

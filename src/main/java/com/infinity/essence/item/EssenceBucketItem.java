@@ -74,10 +74,6 @@ public class EssenceBucketItem extends BucketItem {
         return new ItemStack(ModItems.BLANK_ESSENCE_BUCKET.get());
     }
 
-    public static ItemStack createPurifiedEssenceBucket() {
-        return new ItemStack(ModItems.ESSENCE_BUCKET.get());
-    }
-
     @Nullable
     public static ResourceLocation getBoundBlockId(ItemStack stack) {
         return stack.get(ModDataComponents.BOUND_BLOCK.get());
@@ -122,7 +118,7 @@ public class EssenceBucketItem extends BucketItem {
                 return EssenceVisuals.styledName(item.getDescription().getString() + "-" + suffix);
             }
         }
-        String fallback = Component.translatable("item.infinity_essence.pure_essence_bucket").getString();
+        String fallback = Component.translatable(getDescriptionId(stack)).getString();
         return EssenceVisuals.styledName(fallback);
     }
 
@@ -138,7 +134,7 @@ public class EssenceBucketItem extends BucketItem {
             if (boundBlockId != null || boundItemId != null) {
                 EssenceFluid.PENDING_BOUND_DATA.set(EssenceFluid.PendingBoundData.bound(boundBlockId, boundItemId, extraNbt));
             } else {
-                EssenceFluid.PENDING_BOUND_DATA.set(EssenceFluid.PendingBoundData.purified());
+                EssenceFluid.PENDING_BOUND_DATA.set(EssenceFluid.PendingBoundData.blank());
             }
             boolean placed = super.emptyContents(player, level, pos, hitResult, container);
             if (placed && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
@@ -147,7 +143,7 @@ public class EssenceBucketItem extends BucketItem {
                         be.setBoundData(boundBlockId, boundItemId, extraNbt);
                     }
                 } else {
-                    be.setPurifiedSource();
+                    be.clearBoundData();
                 }
             }
             return placed;
@@ -171,7 +167,7 @@ public class EssenceBucketItem extends BucketItem {
                     be.setBoundData(boundBlockId, boundItemId, getBoundExtraNbt(containerStack));
                 }
             } else {
-                be.setPurifiedSource();
+                be.clearBoundData();
             }
         }
     }
@@ -222,14 +218,6 @@ public class EssenceBucketItem extends BucketItem {
                                 size, size, size, ModConfigs.clockBlockEntityExtraTicks + 1)
                         .withStyle(ChatFormatting.GOLD));
             }
-        } else {
-            // Purified (pumped) unbound Essence bucket — Easter egg infinite-water state
-            tooltip.add(Component.translatable(ModConfigs.unboundEssenceInfiniteSource
-                            ? "tooltip.infinity_essence.pure_bucket.easter_egg"
-                            : "tooltip.infinity_essence.pure_bucket.plain")
-                    .withStyle(ChatFormatting.AQUA));
-            tooltip.add(Component.translatable("tooltip.infinity_essence.pure_bucket.note")
-                    .withStyle(ChatFormatting.GRAY));
         }
 
         if (ModConfigs.enablePlayerRecovery) {

@@ -202,25 +202,18 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
                     if (!be.hasBoundTarget()) {
                         be.setBoundData(pending.blockId(), pending.itemId(), pending.extraNbt());
                     }
-                } else if (pending.isBlank()) {
-                    be.setBlankSource();
-                } else if (pending.isPurified()) {
-                    be.setPurifiedSource();
+                } else {
+                    be.clearBoundData();
                 }
                 return;
             }
-            // Only flowing cells (LEVEL > 0) inherit from adjacent Essence blocks;
-            // source blocks (LEVEL == 0) placed without pending data (e.g., Create Hose Pulley / Pipe / Infinite Water)
-            // intentionally remain purified unbound Essence so the infinite-water Easter egg works cleanly!
+            // Only flowing cells (LEVEL > 0) inherit from adjacent bound Essence blocks;
+            // source blocks (LEVEL == 0) placed without pending data remain unbound Essence.
             boolean isFlowing = state.hasProperty(LEVEL) && state.getValue(LEVEL) > 0;
-            if (isFlowing && !be.hasBoundTarget() && !be.isBlankSource()) {
+            if (isFlowing && !be.hasBoundTarget()) {
                 EssenceFluid.PendingBoundData near = EssenceFluid.findBoundDataNear(level, pos, null);
-                if (near != null) {
-                    if (near.hasTarget()) {
-                        be.setBoundData(near.blockId(), near.itemId(), near.extraNbt());
-                    } else if (near.isBlank()) {
-                        be.setBlankSource();
-                    }
+                if (near != null && near.hasTarget()) {
+                    be.setBoundData(near.blockId(), near.itemId(), near.extraNbt());
                 }
             }
         }
@@ -423,15 +416,10 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             ResourceLocation boundBlockId = null;
             ResourceLocation boundItemId = null;
             CompoundTag boundExtraNbt = null;
-            boolean isBlankSource = false;
-            if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
-                if (be.hasBoundTarget()) {
-                    boundBlockId = be.getBoundBlockId();
-                    boundItemId = be.getBoundItemId();
-                    boundExtraNbt = be.getBoundExtraNbt();
-                } else if (be.isBlankSource()) {
-                    isBlankSource = true;
-                }
+            if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && be.hasBoundTarget()) {
+                boundBlockId = be.getBoundBlockId();
+                boundItemId = be.getBoundItemId();
+                boundExtraNbt = be.getBoundExtraNbt();
             }
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL_IMMEDIATE);
             if (boundBlockId != null) {
@@ -440,10 +428,7 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             if (boundItemId != null) {
                 return EssenceBucketItem.createBoundItemBucket(boundItemId, boundExtraNbt);
             }
-            if (isBlankSource) {
-                return EssenceBucketItem.createUnboundFallback();
-            }
-            return EssenceBucketItem.createPurifiedEssenceBucket();
+            return EssenceBucketItem.createUnboundFallback();
         }
         return ItemStack.EMPTY;
     }

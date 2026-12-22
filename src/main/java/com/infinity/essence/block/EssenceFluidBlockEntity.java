@@ -38,7 +38,6 @@ public class EssenceFluidBlockEntity extends BlockEntity {
     private static final String TAG_BOUND_BLOCK = "BoundBlock";
     private static final String TAG_BOUND_ITEM = "BoundItem";
     private static final String TAG_BOUND_EXTRA_NBT = "BoundExtraNbt";
-    private static final String TAG_BLANK_SOURCE = "BlankSource";
 
     private static final int CLOCK_CACHE_REFRESH_INTERVAL = 20;
     private static final int CLOCK_MAX_STACKED_EXTRA_TICKS = 64;
@@ -66,12 +65,6 @@ public class EssenceFluidBlockEntity extends BlockEntity {
     @Nullable
     private CompoundTag boundExtraNbt;
 
-    /**
-     * True when placed directly from a Blank Essence Bucket (unbound, non-infinite, scoops back into Blank Bucket).
-     * False with no bound target means purified Essence (e.g. pumped by Create Mechanical Pump) — infinite-water Easter egg!
-     */
-    private boolean blankSource;
-
     private SpecialType specialType = SpecialType.NONE;
 
     // Transient Clock Essence target cache (refreshed every 20 ticks for minimal TPS overhead)
@@ -92,18 +85,6 @@ public class EssenceFluidBlockEntity extends BlockEntity {
     @Nullable
     public ResourceLocation getBoundItemId() {
         return boundItemId;
-    }
-
-    public boolean isBlankSource() {
-        return blankSource && !hasBoundTarget();
-    }
-
-    /**
-     * Purified unbound Essence (e.g. pumped through Create Mechanical Pump / pipes / Fluid Tank):
-     * has no bound target and was not placed directly from a Blank Essence Bucket.
-     */
-    public boolean isPurifiedInfiniteSource() {
-        return !hasBoundTarget() && !blankSource;
     }
 
     public boolean isBoneMealEssence() {
@@ -148,7 +129,6 @@ public class EssenceFluidBlockEntity extends BlockEntity {
                              @Nullable CompoundTag extraNbt) {
         this.boundBlockId = blockId;
         this.boundItemId = itemId;
-        this.blankSource = false;
         boolean allowNbt = (blockId != null && ModConfigs.shouldPreserveBlockNbt(blockId))
                 || (itemId != null && ModConfigs.shouldPreserveItemNbt(itemId));
         this.boundExtraNbt = (allowNbt && extraNbt != null) ? extraNbt.copy() : null;
@@ -159,23 +139,10 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         }
     }
 
-    public void setBlankSource() {
+    public void clearBoundData() {
         this.boundBlockId = null;
         this.boundItemId = null;
         this.boundExtraNbt = null;
-        this.blankSource = true;
-        updateSpecialType();
-        setChanged();
-        if (level != null && !level.isClientSide) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
-        }
-    }
-
-    public void setPurifiedSource() {
-        this.boundBlockId = null;
-        this.boundItemId = null;
-        this.boundExtraNbt = null;
-        this.blankSource = false;
         updateSpecialType();
         setChanged();
         if (level != null && !level.isClientSide) {
@@ -478,9 +445,6 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         if (boundExtraNbt != null && isNbtAllowedForCurrentTarget()) {
             tag.put(TAG_BOUND_EXTRA_NBT, boundExtraNbt.copy());
         }
-        if (blankSource) {
-            tag.putBoolean(TAG_BLANK_SOURCE, true);
-        }
     }
 
     @Override
@@ -488,7 +452,6 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         this.boundBlockId = tag.contains(TAG_BOUND_BLOCK) ? ResourceLocation.tryParse(tag.getString(TAG_BOUND_BLOCK)) : null;
         this.boundItemId = tag.contains(TAG_BOUND_ITEM) ? ResourceLocation.tryParse(tag.getString(TAG_BOUND_ITEM)) : null;
-        this.blankSource = tag.getBoolean(TAG_BLANK_SOURCE);
         if (tag.contains(TAG_BOUND_EXTRA_NBT) && isNbtAllowedForCurrentTarget()) {
             this.boundExtraNbt = tag.getCompound(TAG_BOUND_EXTRA_NBT).copy();
         } else {
