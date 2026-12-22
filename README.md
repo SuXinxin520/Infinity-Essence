@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="src/main/resources/logo.png" alt="原液桶 (Infinity Essence) Logo" width="180" />
+</p>
+
 # 原液桶 (Infinity Essence)
 
 > **作者**：苏昕昕  
