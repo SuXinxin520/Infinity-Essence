@@ -27,5 +27,15 @@ public class ModNetworking {
                 EnderWarpActionPayload.STREAM_CODEC,
                 EnderWarpActionPayload::handleOnServer
         );
+        registrar.playToClient(
+                EssenceLoggedBlockSyncPayload.TYPE,
+                EssenceLoggedBlockSyncPayload.STREAM_CODEC,
+                EssenceLoggedBlockSyncPayload::handleOnClient
+        );
+        registrar.playToClient(
+                EssenceLoggedChunkSyncPayload.TYPE,
+                EssenceLoggedChunkSyncPayload.STREAM_CODEC,
+                EssenceLoggedChunkSyncPayload::handleOnClient
+        );
     }
 }

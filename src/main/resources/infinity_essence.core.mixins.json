@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.infinity.essence.mixin.core",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "LevelChunkMixin",
+    "BlockLightEngineMixin",
+    "BucketItemMixin"
+  ],
+  "client": [
+    "RenderChunkRegionMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

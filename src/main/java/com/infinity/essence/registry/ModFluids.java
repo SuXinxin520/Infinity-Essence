@@ -5,6 +5,8 @@ import com.infinity.essence.block.EssenceFluidBlockEntity;
 import com.infinity.essence.block.EssenceLiquidBlock;
 import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.fluid.EssenceFluid;
+import com.infinity.essence.fluidlog.EssenceLogEntry;
+import com.infinity.essence.fluidlog.EssenceLogManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.sounds.SoundEvents;
@@ -52,7 +54,11 @@ public class ModFluids {
                     if (!ModConfigs.enableBoneMealEssenceEffect || !state.isSource()) {
                         return false;
                     }
-                    return getter.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && be.isBoneMealEssence();
+                    if (getter.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && be.isBoneMealEssence()) {
+                        return true;
+                    }
+                    EssenceLogEntry logged = EssenceLogManager.getEntry(getter, pos);
+                    return logged != null && logged.isBoneMealEssence();
                 }
             });
 

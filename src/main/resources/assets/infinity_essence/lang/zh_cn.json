@@ -188,6 +188,7 @@
 
   "infinity_essence.configuration.fluid": "3. 原液流速与生成机制",
   "infinity_essence.configuration.protectSourceFromWater": "源头接触水保护",
+  "infinity_essence.configuration.enableVanillaWaterloggableSupport": "支持原版含水方块（含原液）",
   "infinity_essence.configuration.overworldFlowTickDelay": "普通维度流速（游戏刻）",
   "infinity_essence.configuration.netherFlowTickDelay": "炎热维度流速（游戏刻）",
   "infinity_essence.configuration.overworldSpreadRange": "普通维度蔓延范围（0~7格）",

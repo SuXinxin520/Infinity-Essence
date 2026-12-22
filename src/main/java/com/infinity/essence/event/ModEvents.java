@@ -5,23 +5,35 @@ import com.infinity.essence.block.EssenceCrystalBlockEntity;
 import com.infinity.essence.block.EssenceLiquidBlock;
 import com.infinity.essence.command.EssenceCommand;
 import com.infinity.essence.config.ModConfigs;
+import com.infinity.essence.fluidlog.EssenceLogManager;
 import com.infinity.essence.item.EssenceBucketItem;
 import com.infinity.essence.recipe.EssenceBindingRecipe;
 import com.infinity.essence.registry.ModBlocks;
+import com.infinity.essence.registry.ModFluids;
 import com.infinity.essence.registry.ModItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.ChunkWatchEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.List;
 
@@ -112,7 +124,8 @@ public class ModEvents {
                 hitByEssence = true;
             }
         }
-        if (!hitByEssence && level.getBlockState(entity.blockPosition()).is(ModBlocks.ESSENCE_FLUID_BLOCK.get())) {
+        if (!hitByEssence && (level.getBlockState(entity.blockPosition()).is(ModBlocks.ESSENCE_FLUID_BLOCK.get())
+                || EssenceLogManager.isEssenceLogged(level, entity.blockPosition()))) {
             hitByEssence = true;
         }
         if (!hitByEssence) {
@@ -160,7 +173,55 @@ public class ModEvents {
     }
 
     @SubscribeEvent
+    public static void onChunkLoad(ChunkEvent.Load event) {
+        if (event.getLevel() instanceof ServerLevel sl && event.getChunk() instanceof LevelChunk chunk) {
+            EssenceLogManager.onServerChunkLoad(sl, chunk);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onChunkUnload(ChunkEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel sl && event.getChunk() instanceof LevelChunk chunk) {
+            EssenceLogManager.onServerChunkUnload(sl, chunk);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onChunkWatchSent(ChunkWatchEvent.Sent event) {
+        EssenceLogManager.onChunkWatched(event.getPlayer(), event.getLevel(), event.getChunk());
+    }
+
+    @SubscribeEvent
+    public static void onLevelTickPost(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerLevel sl) {
+            EssenceLogManager.tickServerLevel(sl);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTickPost(PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            EssenceLogManager.tickPlayerContact(sp);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onNeighborNotify(BlockEvent.NeighborNotifyEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel sl)) {
+            return;
+        }
+        BlockPos origin = event.getPos();
+        for (Direction dir : Direction.values()) {
+            BlockPos adj = origin.relative(dir);
+            if (EssenceLogManager.isEssenceLogged(sl, adj)) {
+                sl.scheduleTick(adj, ModFluids.ESSENCE_SOURCE.get(), ModFluids.ESSENCE_SOURCE.get().getTickDelay(sl));
+            }
+        }
+    }
+
+    @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         EssenceLiquidBlock.clearAllTrackers();
+        EssenceLogManager.clearAllServerCaches();
     }
 }

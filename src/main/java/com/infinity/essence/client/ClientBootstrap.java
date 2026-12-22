@@ -1,6 +1,7 @@
 package com.infinity.essence.client;
 
 import com.infinity.essence.config.ModConfigs;
+import com.infinity.essence.fluidlog.EssenceLogManager;
 import com.infinity.essence.item.FusedEssenceBucketItem;
 import net.minecraft.client.Minecraft;
 import net.neoforged.fml.ModContainer;
@@ -21,6 +22,9 @@ public final class ClientBootstrap {
         // Hook client-only screen opener for Shift + Right-Click Air on Fused / Ultimate buckets
         FusedEssenceBucketItem.setClientScreenOpener(hand ->
                 Minecraft.getInstance().setScreen(new FusedEssenceScreen(hand)));
+
+        // Hook client section rebuild callback for instant Essence-logged visual updates
+        EssenceLogManager.setClientSectionDirtyCallback(ClientPacketHandlers::markSectionDirty);
 
         // Trigger instant chunk re-tint on client whenever colorTheme hot-reloads
         ModConfigs.setClientVisualRefreshCallback(() -> {

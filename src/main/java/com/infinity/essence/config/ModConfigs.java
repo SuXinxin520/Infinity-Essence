@@ -130,6 +130,7 @@ public class ModConfigs {
 
     // ==================== 3. 原液流体与生成机制 ====================
     private static final ModConfigSpec.BooleanValue PROTECT_SOURCE_FROM_WATER;
+    private static final ModConfigSpec.BooleanValue ENABLE_VANILLA_WATERLOGGABLE_SUPPORT;
     private static final ModConfigSpec.IntValue OVERWORLD_FLOW_TICK_DELAY;
     private static final ModConfigSpec.IntValue NETHER_FLOW_TICK_DELAY;
     private static final ModConfigSpec.IntValue OVERWORLD_SPREAD_RANGE;
@@ -411,6 +412,11 @@ public class ModConfigs {
                 .comment("源头保护（默认开启 true）：开启后原液源头接触水不会被消耗；流动原液遇水或流动水遇原液均可正常生成目标方块/结晶")
                 .translation("infinity_essence.configuration.protectSourceFromWater")
                 .define("protectSourceFromWater", true);
+
+        ENABLE_VANILLA_WATERLOGGABLE_SUPPORT = BUILDER
+                .comment("原版含水方块支持（默认开启 true）：允许手持原液桶将原液直接倒入原版可含水方块内部（如台阶、楼梯、活板门、栅栏、树叶、箱子等），保留发光、流动、灌溉/加速/磁吸/传送/恢复等全部效果，并可随时用空桶或空融合桶盛回")
+                .translation("infinity_essence.configuration.enableVanillaWaterloggableSupport")
+                .define("enableVanillaWaterloggableSupport", true);
 
         OVERWORLD_FLOW_TICK_DELAY = BUILDER
                 .comment("普通维度（主世界等）原液流动速度（单位：游戏刻，数值越小流得越快；默认 30 与主世界岩浆一致，原版水为 5）")
@@ -858,6 +864,7 @@ public class ModConfigs {
     public static Set<ResourceLocation> blacklistedIds = new HashSet<>();
 
     public static boolean protectSourceFromWater = true;
+    public static boolean enableVanillaWaterloggableSupport = true;
     public static int overworldFlowTickDelay = 30;
     public static int netherFlowTickDelay = 10;
     public static int overworldSpreadRange = 3;
@@ -974,6 +981,7 @@ public class ModConfigs {
         blacklistedIds = parseIdList(BLACKLISTED_IDS.get());
 
         protectSourceFromWater = PROTECT_SOURCE_FROM_WATER.get();
+        enableVanillaWaterloggableSupport = ENABLE_VANILLA_WATERLOGGABLE_SUPPORT.get();
         overworldFlowTickDelay = Math.max(1, OVERWORLD_FLOW_TICK_DELAY.get());
         netherFlowTickDelay = Math.max(1, NETHER_FLOW_TICK_DELAY.get());
         overworldSpreadRange = Math.max(0, Math.min(7, OVERWORLD_SPREAD_RANGE.get()));

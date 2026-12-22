@@ -2,6 +2,7 @@ package com.infinity.essence;
 
 import com.infinity.essence.client.ClientBootstrap;
 import com.infinity.essence.config.ModConfigs;
+import com.infinity.essence.registry.ModAttachments;
 import com.infinity.essence.registry.ModBlockEntities;
 import com.infinity.essence.registry.ModBlocks;
 import com.infinity.essence.registry.ModCreativeTabs;
@@ -29,6 +30,7 @@ public class InfinityEssenceMod {
 
     public InfinityEssenceMod(IEventBus modEventBus, ModContainer modContainer) {
         ModDataComponents.register(modEventBus);
+        ModAttachments.register(modEventBus);
         ModFluids.register(modEventBus);
         ModBlocks.register(modEventBus);
         ModBlockEntities.register(modEventBus);

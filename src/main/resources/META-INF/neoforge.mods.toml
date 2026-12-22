@@ -4,11 +4,14 @@ license="MIT"
 
 [[mods]]
 modId="infinity_essence"
-version="2.4.3"
+version="2.5.0"
 displayName="原液桶 (Infinity Essence)"
 authors="苏昕昕"
 description='''花费递增经验将岩浆桶转化为「空白原液桶」，与任意方块一次性合成对应的「[方块名]-原液桶」。
 原液拥有与岩浆一致的流速与蔓延范围，但不烧毁掉落物；玩家接触原液可持续回血并获得经验，流动原液接触水会生成对应方块。'''
+
+[[mixins]]
+config="infinity_essence.core.mixins.json"
 
 [[mixins]]
 config="infinity_essence.mixins.json"

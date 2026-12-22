@@ -4,6 +4,8 @@ import com.infinity.essence.compat.create.CreateBacktankCompat;
 import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.data.EssenceWaypointData;
 import com.infinity.essence.fluid.EssenceFluid;
+import com.infinity.essence.fluidlog.EssenceLogEntry;
+import com.infinity.essence.fluidlog.EssenceLogManager;
 import com.infinity.essence.item.EssenceBucketItem;
 import com.infinity.essence.network.OpenEnderWarpScreenPayload;
 import com.infinity.essence.registry.ModBlockEntities;
@@ -176,10 +178,16 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             boundBlockId = be.getBoundBlockId();
             boundItemId = be.getBoundItemId();
         } else {
-            EssenceFluid.PendingBoundData near = EssenceFluid.findBoundDataNear(level, essencePos, null);
-            if (near != null && near.hasTarget()) {
-                boundBlockId = near.blockId();
-                boundItemId = near.itemId();
+            EssenceLogEntry logged = EssenceLogManager.getEntry(level, essencePos);
+            if (logged != null && logged.hasBoundTarget()) {
+                boundBlockId = logged.boundBlockId();
+                boundItemId = logged.boundItemId();
+            } else {
+                EssenceFluid.PendingBoundData near = EssenceFluid.findBoundDataNear(level, essencePos, null);
+                if (near != null && near.hasTarget()) {
+                    boundBlockId = near.blockId();
+                    boundItemId = near.itemId();
+                }
             }
         }
 
@@ -293,11 +301,18 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             boundItemId = be.getBoundItemId();
             boundExtraNbt = be.getBoundExtraNbt();
         } else {
-            EssenceFluid.PendingBoundData near = EssenceFluid.findBoundDataNear(level, essencePos, null);
-            if (near != null && near.hasTarget()) {
-                boundBlockId = near.blockId();
-                boundItemId = near.itemId();
-                boundExtraNbt = near.extraNbt();
+            EssenceLogEntry logged = EssenceLogManager.getEntry(level, essencePos);
+            if (logged != null && logged.hasBoundTarget()) {
+                boundBlockId = logged.boundBlockId();
+                boundItemId = logged.boundItemId();
+                boundExtraNbt = logged.boundExtraNbt();
+            } else {
+                EssenceFluid.PendingBoundData near = EssenceFluid.findBoundDataNear(level, essencePos, null);
+                if (near != null && near.hasTarget()) {
+                    boundBlockId = near.blockId();
+                    boundItemId = near.itemId();
+                    boundExtraNbt = near.extraNbt();
+                }
             }
         }
 
@@ -426,7 +441,8 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (level instanceof ServerLevel sl
                 && state.hasProperty(LEVEL) && state.getValue(LEVEL) == 0
-                && (!newState.is(this) || !newState.hasProperty(LEVEL) || newState.getValue(LEVEL) != 0)) {
+                && (!newState.is(this) || !newState.hasProperty(LEVEL) || newState.getValue(LEVEL) != 0)
+                && !EssenceLogManager.isPreservingWaypointAt(pos)) {
             EssenceWaypointData.get(sl.getServer()).removeAt(sl.dimension().location(), pos);
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
@@ -484,7 +500,12 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
         if (!(level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be)) {
             return;
         }
-        EssenceFluidBlockEntity.SpecialType type = be.getSpecialType();
+        handleSpecialPlayerContactForType(level, pos, be.getSpecialType(), player);
+    }
+
+    public static void handleSpecialPlayerContactForType(ServerLevel level, BlockPos pos,
+                                                         EssenceFluidBlockEntity.SpecialType type,
+                                                         ServerPlayer player) {
         if (type == EssenceFluidBlockEntity.SpecialType.NONE) {
             return;
         }
@@ -507,7 +528,7 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             }
             case ENDER_PEARL -> {
                 if (ModConfigs.enableEnderPearlEssenceEffect) {
-                    handleEnderPearlContact(level, pos, state, player);
+                    handleEnderPearlContact(level, pos, level.getBlockState(pos), player);
                 }
             }
             default -> {}
@@ -658,7 +679,7 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
         BlockPos feet = player.blockPosition();
         BlockPos[] candidates = { feet, feet.above(), feet.below() };
         for (BlockPos candidate : candidates) {
-            if (level.getBlockEntity(candidate) instanceof EssenceFluidBlockEntity be && be.isEnderPearlEssence()) {
+            if (isEnderPearlBlockAt(level, candidate)) {
                 return candidate;
             }
         }
@@ -673,13 +694,21 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             for (int y = minY; y <= maxY; y++) {
                 for (int z = minZ; z <= maxZ; z++) {
                     BlockPos p = new BlockPos(x, y, z);
-                    if (level.getBlockEntity(p) instanceof EssenceFluidBlockEntity be && be.isEnderPearlEssence()) {
+                    if (isEnderPearlBlockAt(level, p)) {
                         return p;
                     }
                 }
             }
         }
         return null;
+    }
+
+    private static boolean isEnderPearlBlockAt(ServerLevel level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && be.isEnderPearlEssence()) {
+            return true;
+        }
+        EssenceLogEntry logged = EssenceLogManager.getEntry(level, pos);
+        return logged != null && logged.isEnderPearlEssence();
     }
 
     private static boolean isHoldingEnderPearlBucket(Player player) {
@@ -693,7 +722,7 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
 
     @Nullable
     private static BlockPos findNearbyEnderPearlSource(ServerLevel level, BlockPos pos, BlockState state) {
-        if (state.hasProperty(LEVEL) && state.getValue(LEVEL) == 0) {
+        if (EssenceWaypointData.isValidEnderPearlSource(level, pos)) {
             return pos;
         }
         BlockPos best = null;
@@ -720,7 +749,7 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
         ENDER_WARP_COOLDOWN_UNTIL.put(playerId, targetLevelGameTime + 40L);
     }
 
-    private static void handlePlayerContact(Level level, ServerPlayer player) {
+    public static void handlePlayerContact(Level level, ServerPlayer player) {
         long now = level.getGameTime();
         long interval = ModConfigs.playerEffectIntervalTicks;
         Long lastTick = LAST_EFFECT_TICK.get(player.getUUID());
@@ -792,7 +821,7 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
         }
     }
 
-    private static void handleHostileContact(Level level, LivingEntity mob) {
+    public static void handleHostileContact(Level level, LivingEntity mob) {
         if (!mob.isAlive()) {
             return;
         }

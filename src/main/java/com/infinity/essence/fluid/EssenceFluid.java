@@ -3,6 +3,8 @@ package com.infinity.essence.fluid;
 import com.infinity.essence.block.EssenceFluidBlockEntity;
 import com.infinity.essence.block.EssenceLiquidBlock;
 import com.infinity.essence.config.ModConfigs;
+import com.infinity.essence.fluidlog.EssenceLogEntry;
+import com.infinity.essence.fluidlog.EssenceLogManager;
 import com.infinity.essence.util.EssenceVisuals;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -16,6 +18,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -119,7 +122,9 @@ public abstract class EssenceFluid extends BaseFlowingFluid {
     protected void spreadTo(LevelAccessor level, BlockPos pos, BlockState blockState, Direction direction, FluidState fluidState) {
         PendingBoundData inherited = findBoundDataNear(level, pos, direction);
 
-        if (direction == Direction.DOWN && level.getFluidState(pos).is(FluidTags.WATER)) {
+        if (direction == Direction.DOWN
+                && level.getFluidState(pos).is(FluidTags.WATER)
+                && !(blockState.getBlock() instanceof SimpleWaterloggedBlock)) {
             if (inherited != null && inherited.hasTarget() && level instanceof Level realLevel) {
                 if (EssenceLiquidBlock.produceBoundOutputAt(realLevel, pos, inherited.blockId(), inherited.itemId(), inherited.extraNbt())) {
                     return;
@@ -150,17 +155,17 @@ public abstract class EssenceFluid extends BaseFlowingFluid {
     public static PendingBoundData findBoundDataNear(LevelAccessor level, BlockPos targetPos, @Nullable Direction spreadDir) {
         if (spreadDir != null) {
             BlockPos originPos = targetPos.relative(spreadDir.getOpposite());
-            PendingBoundData fromOrigin = readFromBlockEntity(level.getBlockEntity(originPos));
+            PendingBoundData fromOrigin = readBoundAt(level, originPos);
             if (fromOrigin != null) {
                 return fromOrigin;
             }
         }
-        PendingBoundData fromAbove = readFromBlockEntity(level.getBlockEntity(targetPos.above()));
+        PendingBoundData fromAbove = readBoundAt(level, targetPos.above());
         if (fromAbove != null) {
             return fromAbove;
         }
         for (Direction d : Direction.Plane.HORIZONTAL) {
-            PendingBoundData fromNeighbor = readFromBlockEntity(level.getBlockEntity(targetPos.relative(d)));
+            PendingBoundData fromNeighbor = readBoundAt(level, targetPos.relative(d));
             if (fromNeighbor != null) {
                 return fromNeighbor;
             }
@@ -169,9 +174,13 @@ public abstract class EssenceFluid extends BaseFlowingFluid {
     }
 
     @Nullable
-    private static PendingBoundData readFromBlockEntity(@Nullable BlockEntity be) {
-        if (be instanceof EssenceFluidBlockEntity essenceBe && essenceBe.hasBoundTarget()) {
+    private static PendingBoundData readBoundAt(LevelAccessor level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity essenceBe && essenceBe.hasBoundTarget()) {
             return PendingBoundData.bound(essenceBe.getBoundBlockId(), essenceBe.getBoundItemId(), essenceBe.getBoundExtraNbt());
+        }
+        EssenceLogEntry logged = EssenceLogManager.getEntry(level, pos);
+        if (logged != null && logged.hasBoundTarget()) {
+            return PendingBoundData.bound(logged.boundBlockId(), logged.boundItemId(), logged.boundExtraNbt());
         }
         return null;
     }

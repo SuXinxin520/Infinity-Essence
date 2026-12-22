@@ -6,6 +6,7 @@ import com.infinity.essence.data.EssenceCatalog;
 import com.infinity.essence.data.EssenceCatalog.SortMode;
 import com.infinity.essence.data.EssenceEntry;
 import com.infinity.essence.fluid.EssenceFluid;
+import com.infinity.essence.fluidlog.EssenceLogManager;
 import com.infinity.essence.registry.ModBlocks;
 import com.infinity.essence.registry.ModDataComponents;
 import com.infinity.essence.registry.ModItems;
@@ -287,6 +288,18 @@ public class FusedEssenceBucketItem extends BucketItem {
             if (hitResult.getType() == HitResult.Type.BLOCK) {
                 BlockPos hitPos = hitResult.getBlockPos();
                 if (level.mayInteract(player, hitPos)) {
+                    if (EssenceLogManager.isEssenceLogged(level, hitPos)) {
+                        ItemStack picked = EssenceLogManager.pickupFromBlock(player, level, hitPos);
+                        if (!picked.isEmpty()) {
+                            if (!level.isClientSide && !player.hasInfiniteMaterials()) {
+                                if (!player.getInventory().add(picked)) {
+                                    player.drop(picked, false);
+                                }
+                            }
+                            player.playSound(SoundEvents.BUCKET_FILL, 1.0F, 1.0F);
+                            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+                        }
+                    }
                     BlockState state = level.getBlockState(hitPos);
                     if (state.getBlock() instanceof BucketPickup bucketPickup) {
                         ItemStack picked = bucketPickup.pickupBlock(player, level, hitPos, state);
@@ -316,6 +329,15 @@ public class FusedEssenceBucketItem extends BucketItem {
                 BlockPos hitPos = hitResult.getBlockPos();
                 if (level.mayInteract(player, hitPos)) {
                     BlockState state = level.getBlockState(hitPos);
+                    if (EssenceLogManager.isEssenceLogged(level, hitPos)) {
+                        if (!level.isClientSide) {
+                            EssenceLogManager.removeEssenceLogged(level, hitPos, true, true);
+                            stack.set(ModDataComponents.FUSED_EMPTY.get(), false);
+                        }
+                        level.playSound(player, hitPos, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 1.0F, 1.1F);
+                        level.playSound(player, hitPos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7F, 1.25F);
+                        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+                    }
                     if (state.is(ModBlocks.ESSENCE_FLUID_BLOCK.get()) && state.getValue(LiquidBlock.LEVEL) == 0) {
                         if (!level.isClientSide) {
                             level.setBlock(hitPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL_IMMEDIATE);
@@ -343,7 +365,8 @@ public class FusedEssenceBucketItem extends BucketItem {
         }
 
         BlockState clickedState = level.getBlockState(hitPos);
-        BlockPos targetPos = clickedState.canBeReplaced(this.content) ? hitPos : offsetPos;
+        BlockPos targetPos = (clickedState.canBeReplaced(this.content)
+                || canBlockContainFluid(player, level, hitPos, clickedState)) ? hitPos : offsetPos;
 
         EssenceFluid.PendingBoundData prev = EssenceFluid.PENDING_BOUND_DATA.get();
         boolean placed;

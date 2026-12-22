@@ -1,6 +1,8 @@
 package com.infinity.essence.data;
 
 import com.infinity.essence.block.EssenceFluidBlockEntity;
+import com.infinity.essence.fluidlog.EssenceLogEntry;
+import com.infinity.essence.fluidlog.EssenceLogManager;
 import com.infinity.essence.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -175,13 +177,15 @@ public class EssenceWaypointData extends SavedData {
 
     public static boolean isValidEnderPearlSource(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        if (!state.is(ModBlocks.ESSENCE_FLUID_BLOCK.get())) {
-            return false;
+        if (state.is(ModBlocks.ESSENCE_FLUID_BLOCK.get())
+                && state.hasProperty(LiquidBlock.LEVEL)
+                && state.getValue(LiquidBlock.LEVEL) == 0
+                && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be
+                && be.isEnderPearlEssence()) {
+            return true;
         }
-        if (!state.hasProperty(LiquidBlock.LEVEL) || state.getValue(LiquidBlock.LEVEL) != 0) {
-            return false;
-        }
-        return level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && be.isEnderPearlEssence();
+        EssenceLogEntry logged = EssenceLogManager.getEntry(level, pos);
+        return logged != null && logged.isEnderPearlEssence();
     }
 
     private static String defaultNameFor(ResourceLocation dim, BlockPos pos, int index) {

@@ -83,11 +83,18 @@ public class EssenceFluidBlockEntity extends BlockEntity {
 
     private SpecialType specialType = SpecialType.NONE;
 
-    // Transient Clock Essence target cache (refreshed every 20 ticks for minimal TPS overhead)
-    private final List<BlockPos> cachedClockBEs = new ArrayList<>();
-    private final List<BlockPos> cachedClockRandomBlocks = new ArrayList<>();
-    private long nextClockScanTick = Long.MIN_VALUE;
-    private int lastClockScanRadius = -1;
+    public static final class ClockTargetCache {
+        final List<BlockPos> cachedClockBEs = new ArrayList<>();
+        final List<BlockPos> cachedClockRandomBlocks = new ArrayList<>();
+        long nextClockScanTick = Long.MIN_VALUE;
+        int lastClockScanRadius = -1;
+
+        public void invalidate() {
+            this.nextClockScanTick = Long.MIN_VALUE;
+        }
+    }
+
+    private final ClockTargetCache clockCache = new ClockTargetCache();
 
     public EssenceFluidBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ESSENCE_FLUID_BE.get(), pos, state);
@@ -119,25 +126,29 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         return specialType == SpecialType.ENDER_PEARL;
     }
 
-    private void updateSpecialType() {
+    public static SpecialType resolveSpecialType(@Nullable ResourceLocation boundBlockId,
+                                                 @Nullable ResourceLocation boundItemId) {
         if (LODESTONE_ID.equals(boundBlockId)) {
-            this.specialType = SpecialType.LODESTONE;
+            return SpecialType.LODESTONE;
         } else if (boundBlockId == null && BONE_MEAL_ID.equals(boundItemId)) {
-            this.specialType = SpecialType.BONE_MEAL;
+            return SpecialType.BONE_MEAL;
         } else if (boundBlockId == null && CLOCK_ID.equals(boundItemId)) {
-            this.specialType = SpecialType.CLOCK;
+            return SpecialType.CLOCK;
         } else if (boundBlockId == null && MILK_BUCKET_ID.equals(boundItemId)) {
-            this.specialType = SpecialType.MILK_BUCKET;
+            return SpecialType.MILK_BUCKET;
         } else if (boundBlockId == null && ENDER_PEARL_ID.equals(boundItemId)) {
-            this.specialType = SpecialType.ENDER_PEARL;
+            return SpecialType.ENDER_PEARL;
         } else if (boundBlockId == null && GOLDEN_APPLE_ID.equals(boundItemId)) {
-            this.specialType = SpecialType.GOLDEN_APPLE;
+            return SpecialType.GOLDEN_APPLE;
         } else if (boundBlockId == null && ENCHANTED_GOLDEN_APPLE_ID.equals(boundItemId)) {
-            this.specialType = SpecialType.ENCHANTED_GOLDEN_APPLE;
-        } else {
-            this.specialType = SpecialType.NONE;
+            return SpecialType.ENCHANTED_GOLDEN_APPLE;
         }
-        this.nextClockScanTick = Long.MIN_VALUE;
+        return SpecialType.NONE;
+    }
+
+    private void updateSpecialType() {
+        this.specialType = resolveSpecialType(boundBlockId, boundItemId);
+        this.clockCache.invalidate();
     }
 
     private boolean isNbtAllowedForCurrentTarget() {
@@ -211,15 +222,15 @@ public class EssenceFluidBlockEntity extends BlockEntity {
 
         if (be.specialType == SpecialType.BONE_MEAL) {
             if (ModConfigs.enableBoneMealEssenceEffect) {
-                be.tickBoneMealAura(serverLevel, pos);
+                tickBoneMealAuraAt(serverLevel, pos);
             }
         } else if (be.specialType == SpecialType.CLOCK) {
             if (ModConfigs.enableClockEssenceEffect) {
-                be.tickClockAura(serverLevel, pos);
+                tickClockAuraAt(serverLevel, pos, be.clockCache);
             }
         } else if (be.specialType == SpecialType.LODESTONE) {
             if (ModConfigs.enableLodestoneEssenceEffect) {
-                be.tickLodestoneAura(serverLevel, pos);
+                tickLodestoneAuraAt(serverLevel, pos);
             }
         }
     }
@@ -228,7 +239,7 @@ public class EssenceFluidBlockEntity extends BlockEntity {
      * Lodestone Essence Source:
      * Smoothly pulls dropped items and XP orbs within a (2r+1)^3 cube (default 9x9x9) toward the source center.
      */
-    private void tickLodestoneAura(ServerLevel level, BlockPos sourcePos) {
+    public static void tickLodestoneAuraAt(ServerLevel level, BlockPos sourcePos) {
         int radius = ModConfigs.lodestoneRadius;
         double pullSpeed = ModConfigs.lodestonePullSpeed;
         if (radius <= 0 || pullSpeed <= 0.0) {
@@ -268,7 +279,7 @@ public class EssenceFluidBlockEntity extends BlockEntity {
      * Hydrates farmland in a (2r+1)x(2r+1) square (default 9x9) like vanilla Water — so it can sit flush
      * in the center water hole without needing Water or washing away crops — and accelerates crops planted on farmland.
      */
-    private void tickBoneMealAura(ServerLevel level, BlockPos sourcePos) {
+    public static void tickBoneMealAuraAt(ServerLevel level, BlockPos sourcePos) {
         int interval = Math.max(1, ModConfigs.boneMealIntervalTicks);
         long now = level.getGameTime();
         if (Math.floorMod(now + sourcePos.asLong(), interval) != 0) {
@@ -347,7 +358,7 @@ public class EssenceFluidBlockEntity extends BlockEntity {
      * Accelerates BlockEntities and randomly-ticking blocks within a (2r+1)^3 cube (default 9x9x9)
      * centered on the source block, with periodic target caching, anti-recursion, blacklist, and error isolation.
      */
-    private void tickClockAura(ServerLevel level, BlockPos sourcePos) {
+    public static void tickClockAuraAt(ServerLevel level, BlockPos sourcePos, ClockTargetCache cache) {
         int extraBeTicks = ModConfigs.clockBlockEntityExtraTicks;
         int randomTickAttempts = ModConfigs.clockRandomTickExtraAttempts;
         if (extraBeTicks <= 0 && randomTickAttempts <= 0) {
@@ -361,15 +372,15 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         }
 
         int radius = ModConfigs.clockRadius;
-        if (now >= nextClockScanTick || lastClockScanRadius != radius) {
-            refreshClockTargetCache(level, sourcePos, radius);
-            lastClockScanRadius = radius;
-            nextClockScanTick = now + CLOCK_CACHE_REFRESH_INTERVAL;
+        if (now >= cache.nextClockScanTick || cache.lastClockScanRadius != radius) {
+            refreshClockTargetCache(level, sourcePos, radius, cache);
+            cache.lastClockScanRadius = radius;
+            cache.nextClockScanTick = now + CLOCK_CACHE_REFRESH_INTERVAL;
         }
 
         // 1. Accelerate ticking BlockEntities (furnaces, brewing stands, spawners, modded machines, etc.)
-        if (extraBeTicks > 0 && !cachedClockBEs.isEmpty()) {
-            for (BlockPos targetPos : cachedClockBEs) {
+        if (extraBeTicks > 0 && !cache.cachedClockBEs.isEmpty()) {
+            for (BlockPos targetPos : cache.cachedClockBEs) {
                 int granted = claimClockBudget(targetPos, extraBeTicks);
                 if (granted <= 0) {
                     continue;
@@ -379,9 +390,9 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         }
 
         // 2. Accelerate randomly-ticking blocks (crops, saplings, budding amethyst, copper oxidation, etc.)
-        if (randomTickAttempts > 0 && !cachedClockRandomBlocks.isEmpty()) {
+        if (randomTickAttempts > 0 && !cache.cachedClockRandomBlocks.isEmpty()) {
             RandomSource random = level.random;
-            for (BlockPos targetPos : cachedClockRandomBlocks) {
+            for (BlockPos targetPos : cache.cachedClockRandomBlocks) {
                 int granted = claimClockBudget(targetPos, randomTickAttempts);
                 if (granted <= 0) {
                     continue;
@@ -411,9 +422,9 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         }
     }
 
-    private void refreshClockTargetCache(ServerLevel level, BlockPos center, int radius) {
-        cachedClockBEs.clear();
-        cachedClockRandomBlocks.clear();
+    private static void refreshClockTargetCache(ServerLevel level, BlockPos center, int radius, ClockTargetCache cache) {
+        cache.cachedClockBEs.clear();
+        cache.cachedClockRandomBlocks.clear();
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
         for (int dx = -radius; dx <= radius; dx++) {
@@ -438,14 +449,14 @@ public class EssenceFluidBlockEntity extends BlockEntity {
                                 && !(targetBe instanceof EssenceFluidBlockEntity)
                                 && !(targetBe instanceof EssenceCrystalBlockEntity)) {
                             if (state.getTicker(level, targetBe.getType()) != null) {
-                                cachedClockBEs.add(cursor.immutable());
+                                cache.cachedClockBEs.add(cursor.immutable());
                                 addedAsBE = true;
                             }
                         }
                     }
 
                     if (!addedAsBE && state.isRandomlyTicking()) {
-                        cachedClockRandomBlocks.add(cursor.immutable());
+                        cache.cachedClockRandomBlocks.add(cursor.immutable());
                     }
                 }
             }

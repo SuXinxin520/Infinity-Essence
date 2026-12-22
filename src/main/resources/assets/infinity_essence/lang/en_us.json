@@ -188,6 +188,7 @@
 
   "infinity_essence.configuration.fluid": "3. Fluid Speed & Generation",
   "infinity_essence.configuration.protectSourceFromWater": "Protect Source From Water",
+  "infinity_essence.configuration.enableVanillaWaterloggableSupport": "Vanilla Waterloggable Block Support",
   "infinity_essence.configuration.overworldFlowTickDelay": "Overworld Flow Tick Delay",
   "infinity_essence.configuration.netherFlowTickDelay": "Nether Flow Tick Delay",
   "infinity_essence.configuration.overworldSpreadRange": "Overworld Spread Range (0-7)",
