@@ -11,6 +11,7 @@ import com.infinity.essence.registry.ModBlocks;
 import com.infinity.essence.registry.ModFluids;
 import com.infinity.essence.util.DurabilityRepairHelper;
 import com.infinity.essence.util.EssenceVisuals;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -18,6 +19,7 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -565,14 +567,14 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
         }
     }
 
+    private static final UUID NIL_WAYPOINT_ID = new UUID(0L, 0L);
+
     private static void handleEnderPearlContact(ServerLevel level, BlockPos pos, BlockState state, ServerPlayer player) {
         long now = level.getGameTime();
         UUID uuid = player.getUUID();
         Long prevContact = ENDER_LAST_CONTACT_TICK.put(uuid, now);
         Long cooldownUntil = ENDER_WARP_COOLDOWN_UNTIL.get(uuid);
 
-        // Only pop open the warp screen on fresh entry (not while remaining inside after closing ESC,
-        // and not immediately after arriving from a warp).
         if (cooldownUntil != null && now < cooldownUntil) {
             return;
         }
@@ -587,8 +589,15 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
 
         EssenceWaypointData data = EssenceWaypointData.get(level.getServer());
         EssenceWaypointData.WaypointEntry current = data.ensureWaypoint(level, sourcePos);
-        List<EssenceWaypointData.WaypointEntry> allWaypoints = data.getValidWaypoints(level.getServer());
 
+        if (ModConfigs.enderPearlOpenMode == ModConfigs.EnderWarpOpenMode.SNEAK_RIGHT_CLICK) {
+            player.displayClientMessage(
+                    Component.translatable("actionbar.infinity_essence.ender_warp_hint").withStyle(ChatFormatting.AQUA),
+                    true);
+            return;
+        }
+
+        List<EssenceWaypointData.WaypointEntry> allWaypoints = data.getValidWaypoints(level.getServer());
         PacketDistributor.sendToPlayer(player, new OpenEnderWarpScreenPayload(
                 current.id(),
                 current.dimension(),
@@ -597,6 +606,89 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
                 ModConfigs.enderPearlCrossDimension,
                 allWaypoints
         ));
+    }
+
+    /**
+     * Opens the Ender Warp GUI for a player on Sneak + Right-Click Air:
+     * - If the player is standing in / touching an Ender Pearl Essence pool, anchors to that waypoint (can rename + warp).
+     * - Else if allowBucketRemote is true (holding Ender Pearl Essence Bucket anywhere), opens the warp list anchored at player's pos.
+     */
+    public static boolean openEnderWarpForPlayer(ServerPlayer player, boolean allowBucketRemote) {
+        if (!ModConfigs.enableEnderPearlEssenceEffect) {
+            return false;
+        }
+        ServerLevel level = player.serverLevel();
+        BlockPos touchingPos = findPlayerTouchingEnderPearlBlock(level, player);
+        EssenceWaypointData data = EssenceWaypointData.get(level.getServer());
+
+        if (touchingPos != null) {
+            BlockPos sourcePos = findNearbyEnderPearlSource(level, touchingPos, level.getBlockState(touchingPos));
+            if (sourcePos != null) {
+                EssenceWaypointData.WaypointEntry current = data.ensureWaypoint(level, sourcePos);
+                List<EssenceWaypointData.WaypointEntry> allWaypoints = data.getValidWaypoints(level.getServer());
+                PacketDistributor.sendToPlayer(player, new OpenEnderWarpScreenPayload(
+                        current.id(),
+                        current.dimension(),
+                        current.pos(),
+                        ModConfigs.enderPearlTeleportXpLevels,
+                        ModConfigs.enderPearlCrossDimension,
+                        allWaypoints
+                ));
+                return true;
+            }
+        }
+
+        if (allowBucketRemote || isHoldingEnderPearlBucket(player)) {
+            List<EssenceWaypointData.WaypointEntry> allWaypoints = data.getValidWaypoints(level.getServer());
+            PacketDistributor.sendToPlayer(player, new OpenEnderWarpScreenPayload(
+                    NIL_WAYPOINT_ID,
+                    level.dimension().location(),
+                    player.blockPosition(),
+                    ModConfigs.enderPearlTeleportXpLevels,
+                    ModConfigs.enderPearlCrossDimension,
+                    allWaypoints
+            ));
+            return true;
+        }
+        return false;
+    }
+
+    @Nullable
+    private static BlockPos findPlayerTouchingEnderPearlBlock(ServerLevel level, ServerPlayer player) {
+        BlockPos feet = player.blockPosition();
+        BlockPos[] candidates = { feet, feet.above(), feet.below() };
+        for (BlockPos candidate : candidates) {
+            if (level.getBlockEntity(candidate) instanceof EssenceFluidBlockEntity be && be.isEnderPearlEssence()) {
+                return candidate;
+            }
+        }
+        AABB box = player.getBoundingBox().inflate(0.2);
+        int minX = (int) Math.floor(box.minX);
+        int maxX = (int) Math.floor(box.maxX);
+        int minY = (int) Math.floor(box.minY);
+        int maxY = (int) Math.floor(box.maxY);
+        int minZ = (int) Math.floor(box.minZ);
+        int maxZ = (int) Math.floor(box.maxZ);
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    BlockPos p = new BlockPos(x, y, z);
+                    if (level.getBlockEntity(p) instanceof EssenceFluidBlockEntity be && be.isEnderPearlEssence()) {
+                        return p;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isHoldingEnderPearlBucket(Player player) {
+        return isEnderPearlBucketStack(player.getMainHandItem()) || isEnderPearlBucketStack(player.getOffhandItem());
+    }
+
+    private static boolean isEnderPearlBucketStack(ItemStack stack) {
+        return stack.getItem() instanceof EssenceBucketItem
+                && EssenceFluidBlockEntity.ENDER_PEARL_ID.equals(EssenceBucketItem.getBoundItemId(stack));
     }
 
     @Nullable

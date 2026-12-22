@@ -79,6 +79,16 @@ public class ModConfigs {
         FIXED
     }
 
+    /**
+     * 末影珍珠原液传送界面打开方式：
+     * - SNEAK_RIGHT_CLICK: 蹲下 + 右键空气打开（在末影珍珠原液中或手持末影珍珠-原液桶时生效，默认）
+     * - AUTO_ON_CONTACT:   玩家接触末影珍珠原液时自动弹出传送界面
+     */
+    public enum EnderWarpOpenMode {
+        SNEAK_RIGHT_CLICK,
+        AUTO_ON_CONTACT
+    }
+
     private static volatile ModConfig loadedModConfig;
     private static volatile Runnable clientVisualRefreshCallback;
 
@@ -196,6 +206,7 @@ public class ModConfigs {
     private static final ModConfigSpec.IntValue LODESTONE_RADIUS;
     private static final ModConfigSpec.DoubleValue LODESTONE_PULL_SPEED;
     private static final ModConfigSpec.BooleanValue ENABLE_ENDER_PEARL_ESSENCE_EFFECT;
+    private static final ModConfigSpec.EnumValue<EnderWarpOpenMode> ENDER_PEARL_OPEN_MODE;
     private static final ModConfigSpec.BooleanValue ENDER_PEARL_CROSS_DIMENSION;
     private static final ModConfigSpec.IntValue ENDER_PEARL_TELEPORT_XP_LEVELS;
     private static final ModConfigSpec.BooleanValue ENABLE_GOLDEN_APPLE_ESSENCE_EFFECT;
@@ -695,9 +706,14 @@ public class ModConfigs {
                 .defineInRange("lodestonePullSpeed", 0.18, 0.02, 1.0);
 
         ENABLE_ENDER_PEARL_ESSENCE_EFFECT = BUILDER
-                .comment("启用「末影珍珠-原液桶」传送点网络效果（默认 true）：放置后自动记录为传送点，玩家接触即弹出类似传送石碑的传送与命名界面")
+                .comment("启用「末影珍珠-原液桶」传送点网络效果（默认 true）：放置后自动记录为传送点，支持传送与重命名界面")
                 .translation("infinity_essence.configuration.enableEnderPearlEssenceEffect")
                 .define("enableEnderPearlEssenceEffect", true);
+
+        ENDER_PEARL_OPEN_MODE = BUILDER
+                .comment("末影珍珠原液传送界面打开方式：SNEAK_RIGHT_CLICK = 蹲下 + 右键空气打开（默认，在末影珍珠原液中或手持末影珍珠-原液桶均可打开）；AUTO_ON_CONTACT = 接触末影珍珠原液自动弹出")
+                .translation("infinity_essence.configuration.enderPearlOpenMode")
+                .defineEnum("enderPearlOpenMode", EnderWarpOpenMode.SNEAK_RIGHT_CLICK);
 
         ENDER_PEARL_CROSS_DIMENSION = BUILDER
                 .comment("末影珍珠原液传送是否允许跨维度传送（默认 true）")
@@ -912,6 +928,7 @@ public class ModConfigs {
     public static int lodestoneRadius = 4;
     public static double lodestonePullSpeed = 0.18;
     public static boolean enableEnderPearlEssenceEffect = true;
+    public static EnderWarpOpenMode enderPearlOpenMode = EnderWarpOpenMode.SNEAK_RIGHT_CLICK;
     public static boolean enderPearlCrossDimension = true;
     public static int enderPearlTeleportXpLevels = 0;
     public static boolean enableGoldenAppleEssenceEffect = true;
@@ -1029,6 +1046,7 @@ public class ModConfigs {
         lodestoneRadius = Math.max(1, Math.min(16, LODESTONE_RADIUS.get()));
         lodestonePullSpeed = Math.max(0.02, Math.min(1.0, LODESTONE_PULL_SPEED.get()));
         enableEnderPearlEssenceEffect = ENABLE_ENDER_PEARL_ESSENCE_EFFECT.get();
+        enderPearlOpenMode = ENDER_PEARL_OPEN_MODE.get();
         enderPearlCrossDimension = ENDER_PEARL_CROSS_DIMENSION.get();
         enderPearlTeleportXpLevels = Math.max(0, ENDER_PEARL_TELEPORT_XP_LEVELS.get());
         enableGoldenAppleEssenceEffect = ENABLE_GOLDEN_APPLE_ESSENCE_EFFECT.get();

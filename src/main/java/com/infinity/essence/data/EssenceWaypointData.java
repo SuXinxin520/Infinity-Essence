@@ -185,17 +185,7 @@ public class EssenceWaypointData extends SavedData {
     }
 
     private static String defaultNameFor(ResourceLocation dim, BlockPos pos, int index) {
-        String dimLabel;
-        if (Level.OVERWORLD.location().equals(dim)) {
-            dimLabel = "主世界";
-        } else if (Level.NETHER.location().equals(dim)) {
-            dimLabel = "下界";
-        } else if (Level.END.location().equals(dim)) {
-            dimLabel = "末地";
-        } else {
-            dimLabel = dim.getPath();
-        }
-        return dimLabel + " #" + index + " (" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + ")";
+        return "#" + index;
     }
 
     @Override

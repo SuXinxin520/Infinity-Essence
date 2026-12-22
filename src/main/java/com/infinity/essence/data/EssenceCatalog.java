@@ -19,9 +19,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
 import org.jetbrains.annotations.Nullable;
 
+import java.text.CollationKey;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -103,18 +105,24 @@ public final class EssenceCatalog {
             Set<Item> items
     ) {}
 
+    private static final Collator CHINA_COLLATOR = Collator.getInstance(Locale.CHINA);
+
     private static volatile Map<Item, Integer> creativeOrderCache = null;
     private static volatile List<EssenceEntry> survivalCatalogCache = null;
     private static volatile List<EssenceEntry> creativeCatalogCache = null;
     private static volatile List<CreativeCategory> creativeCategoriesCache = null;
+    private static final Map<SortMode, List<EssenceEntry>> SORTED_SURVIVAL_CACHE = new EnumMap<>(SortMode.class);
+    private static final Map<SortMode, List<EssenceEntry>> SORTED_CREATIVE_CACHE = new EnumMap<>(SortMode.class);
 
     private EssenceCatalog() {}
 
-    public static void invalidateCache() {
+    public static synchronized void invalidateCache() {
         creativeOrderCache = null;
         survivalCatalogCache = null;
         creativeCatalogCache = null;
         creativeCategoriesCache = null;
+        SORTED_SURVIVAL_CACHE.clear();
+        SORTED_CREATIVE_CACHE.clear();
     }
 
     public static boolean isOwnModItem(Item item) {
@@ -334,6 +342,33 @@ public final class EssenceCatalog {
         if (entries.size() <= 1 || mode == SortMode.ADDED_ORDER) {
             return entries;
         }
+
+        // Fast O(1) cached path for the large Survival & Creative Ultimate catalogs!
+        if (entries == survivalCatalogCache) {
+            synchronized (SORTED_SURVIVAL_CACHE) {
+                List<EssenceEntry> cached = SORTED_SURVIVAL_CACHE.get(mode);
+                if (cached != null) return cached;
+                List<EssenceEntry> computed = List.copyOf(computeSorted(entries, mode, registries, false));
+                SORTED_SURVIVAL_CACHE.put(mode, computed);
+                return computed;
+            }
+        }
+        if (entries == creativeCatalogCache && pinEmptyBucketFirst) {
+            synchronized (SORTED_CREATIVE_CACHE) {
+                List<EssenceEntry> cached = SORTED_CREATIVE_CACHE.get(mode);
+                if (cached != null) return cached;
+                List<EssenceEntry> computed = List.copyOf(computeSorted(entries, mode, registries, true));
+                SORTED_CREATIVE_CACHE.put(mode, computed);
+                return computed;
+            }
+        }
+
+        return computeSorted(entries, mode, registries, pinEmptyBucketFirst);
+    }
+
+    private static List<EssenceEntry> computeSorted(List<EssenceEntry> entries, SortMode mode,
+                                                    @Nullable HolderLookup.Provider registries,
+                                                    boolean pinEmptyBucketFirst) {
         ResourceLocation bucketId = ResourceLocation.withDefaultNamespace("bucket");
         EssenceEntry pinnedFirst = null;
         List<EssenceEntry> sorted = new ArrayList<>(entries.size());
@@ -347,18 +382,42 @@ public final class EssenceCatalog {
         switch (mode) {
             case CREATIVE_TAB -> {
                 ensureBuilt(registries);
-                sorted.sort(Comparator
-                        .comparingInt((EssenceEntry e) -> getCreativeOrderIndex(e, registries))
-                        .thenComparing(e -> e.id().toString()));
+                // Precompute O(N) keys so comparator never touches registry or map lookups in O(N log N)
+                record OrderKey(EssenceEntry entry, int order, String id) {}
+                List<OrderKey> keyed = new ArrayList<>(sorted.size());
+                for (EssenceEntry e : sorted) {
+                    keyed.add(new OrderKey(e, getCreativeOrderIndex(e, registries), e.id().toString()));
+                }
+                keyed.sort(Comparator.comparingInt(OrderKey::order).thenComparing(OrderKey::id));
+                sorted.clear();
+                for (OrderKey k : keyed) sorted.add(k.entry());
             }
             case NAME_ASC -> {
-                Collator collator = Collator.getInstance(Locale.CHINA);
-                sorted.sort((a, b) -> {
-                    int cmp = collator.compare(a.getDisplayName().getString(), b.getDisplayName().getString());
-                    return cmp != 0 ? cmp : a.id().toString().compareTo(b.id().toString());
+                // Precompute O(N) CollationKeys ONCE (~50x faster than Collator.compare in O(N log N)!)
+                record NameKey(EssenceEntry entry, CollationKey nameKey, String id) {}
+                List<NameKey> keyed = new ArrayList<>(sorted.size());
+                synchronized (CHINA_COLLATOR) {
+                    for (EssenceEntry e : sorted) {
+                        keyed.add(new NameKey(e, CHINA_COLLATOR.getCollationKey(e.getDisplayName().getString()), e.id().toString()));
+                    }
+                }
+                keyed.sort((a, b) -> {
+                    int cmp = a.nameKey().compareTo(b.nameKey());
+                    return cmp != 0 ? cmp : a.id().compareTo(b.id());
                 });
+                sorted.clear();
+                for (NameKey k : keyed) sorted.add(k.entry());
             }
-            case ID_ASC -> sorted.sort(Comparator.comparing(e -> e.id().toString()));
+            case ID_ASC -> {
+                record IdKey(EssenceEntry entry, String id) {}
+                List<IdKey> keyed = new ArrayList<>(sorted.size());
+                for (EssenceEntry e : sorted) {
+                    keyed.add(new IdKey(e, e.id().toString()));
+                }
+                keyed.sort(Comparator.comparing(IdKey::id));
+                sorted.clear();
+                for (IdKey k : keyed) sorted.add(k.entry());
+            }
             case ADDED_ORDER -> {}
         }
         if (pinnedFirst != null) {

@@ -20,14 +20,17 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 /**
- * Waystone-style warp selection screen opened when touching Ender Pearl Essence.
+ * Waystone-style warp selection screen for Ender Pearl Essence.
  * - Vanilla Minecraft beveled panel with Shimmer / Create-Purple colored title.
  * - Strict info order per row: Name | Dimension | Coordinates | Distance.
- * - Persistent ▲ / ▼ reorder buttons on every row.
+ * - Waystones-style vertically stacked ▲ / ▼ mini reorder buttons flush to the right of each warp button.
  */
 public class EnderWarpScreen extends Screen {
+
+    private static final UUID NIL_UUID = new UUID(0L, 0L);
 
     private static final int PANEL_W = 328;
     private static final int PANEL_H = 228;
@@ -36,6 +39,7 @@ public class EnderWarpScreen extends Screen {
 
     private final OpenEnderWarpScreenPayload data;
     private final List<WaypointEntry> allWaypoints;
+    private final boolean hasCurrentWaypoint;
 
     private int leftPos;
     private int topPos;
@@ -46,8 +50,8 @@ public class EnderWarpScreen extends Screen {
     private Button prevButton;
     private Button nextButton;
     private final List<Button> rowButtons = new ArrayList<>();
-    private final List<Button> upButtons = new ArrayList<>();
-    private final List<Button> downButtons = new ArrayList<>();
+    private final List<MiniArrowButton> upButtons = new ArrayList<>();
+    private final List<MiniArrowButton> downButtons = new ArrayList<>();
 
     private List<WaypointEntry> filteredWaypoints = List.of();
     private int currentPage = 0;
@@ -57,6 +61,7 @@ public class EnderWarpScreen extends Screen {
         super(Component.translatable("screen.infinity_essence.warp.title"));
         this.data = data;
         this.allWaypoints = new ArrayList<>(data.waypoints());
+        this.hasCurrentWaypoint = !NIL_UUID.equals(data.currentWaypointId());
     }
 
     @Override
@@ -71,11 +76,20 @@ public class EnderWarpScreen extends Screen {
         this.renameBox = new EditBox(this.font, leftPos + 10, topPos + 26, 256, 18,
                 Component.translatable("screen.infinity_essence.warp.rename"));
         this.renameBox.setMaxLength(32);
-        this.renameBox.setValue(currentName);
+        if (hasCurrentWaypoint) {
+            this.renameBox.setValue(currentName);
+            this.renameBox.setEditable(true);
+        } else {
+            this.renameBox.setValue("");
+            this.renameBox.setHint(Component.translatable("screen.infinity_essence.warp.rename_stand_hint")
+                    .withStyle(ChatFormatting.GRAY));
+            this.renameBox.setEditable(false);
+        }
         this.renameBox.setFocused(false);
         this.addRenderableWidget(this.renameBox);
 
         this.saveNameButton = Button.builder(Component.translatable("screen.infinity_essence.warp.save_name"), btn -> {
+            if (!hasCurrentWaypoint) return;
             String trimmed = this.renameBox.getValue().trim();
             if (!trimmed.isEmpty()) {
                 PacketDistributor.sendToServer(EnderWarpActionPayload.rename(data.currentWaypointId(), trimmed));
@@ -83,6 +97,7 @@ public class EnderWarpScreen extends Screen {
                 refreshList();
             }
         }).bounds(leftPos + 270, topPos + 26, 48, 18).build();
+        this.saveNameButton.active = hasCurrentWaypoint;
         this.addRenderableWidget(this.saveNameButton);
 
         // Search box (unfocused on open)
@@ -98,7 +113,7 @@ public class EnderWarpScreen extends Screen {
         this.searchBox.setFocused(false);
         this.addRenderableWidget(this.searchBox);
 
-        // 5 Waypoint rows: [Main Warp Button (264px)] [▲ (20px)] [▼ (20px)]
+        // 5 Waypoint rows: [Main Warp Button (288px)] + Waystones-style stacked [▲ / ▼ (18x10 each)] flush right!
         this.rowButtons.clear();
         this.upButtons.clear();
         this.downButtons.clear();
@@ -107,20 +122,18 @@ public class EnderWarpScreen extends Screen {
             int ry = topPos + 74 + i * ROW_H;
 
             Button rowBtn = Button.builder(Component.empty(), btn -> onClickRow(rowIndex))
-                    .bounds(leftPos + 10, ry, 264, 20)
+                    .bounds(leftPos + 10, ry, 288, 20)
                     .build();
             this.rowButtons.add(rowBtn);
             this.addRenderableWidget(rowBtn);
 
-            Button upBtn = Button.builder(Component.literal("▲"), btn -> onMoveRow(rowIndex, -1))
-                    .bounds(leftPos + 276, ry, 20, 20)
-                    .build();
+            MiniArrowButton upBtn = new MiniArrowButton(leftPos + 300, ry, 18, 10, true,
+                    btn -> onMoveRow(rowIndex, -1));
             this.upButtons.add(upBtn);
             this.addRenderableWidget(upBtn);
 
-            Button downBtn = Button.builder(Component.literal("▼"), btn -> onMoveRow(rowIndex, 1))
-                    .bounds(leftPos + 298, ry, 20, 20)
-                    .build();
+            MiniArrowButton downBtn = new MiniArrowButton(leftPos + 300, ry + 10, 18, 10, false,
+                    btn -> onMoveRow(rowIndex, 1));
             this.downButtons.add(downBtn);
             this.addRenderableWidget(downBtn);
         }
@@ -147,6 +160,7 @@ public class EnderWarpScreen extends Screen {
     }
 
     private String findCurrentName() {
+        if (!hasCurrentWaypoint) return "";
         for (WaypointEntry entry : allWaypoints) {
             if (entry.id().equals(data.currentWaypointId())) {
                 return entry.name();
@@ -189,12 +203,12 @@ public class EnderWarpScreen extends Screen {
         int start = currentPage * ROWS_PER_PAGE;
         for (int i = 0; i < ROWS_PER_PAGE; i++) {
             Button btn = rowButtons.get(i);
-            Button upBtn = upButtons.get(i);
-            Button downBtn = downButtons.get(i);
+            MiniArrowButton upBtn = upButtons.get(i);
+            MiniArrowButton downBtn = downButtons.get(i);
             int idx = start + i;
             if (idx < filteredWaypoints.size()) {
                 WaypointEntry entry = filteredWaypoints.get(idx);
-                boolean isCurrent = entry.id().equals(data.currentWaypointId());
+                boolean isCurrent = hasCurrentWaypoint && entry.id().equals(data.currentWaypointId());
                 boolean sameDim = entry.dimension().equals(data.currentDimension());
                 boolean allowed = !isCurrent && (sameDim || data.allowCrossDimension());
 
@@ -243,7 +257,7 @@ public class EnderWarpScreen extends Screen {
 
         String suffix = " | " + dimText + " | " + coordsText + " | " + distText;
         String name = entry.name();
-        int maxPixels = 252;
+        int maxPixels = 276;
         int suffixW = this.font.width(suffix);
         int availNameW = Math.max(24, maxPixels - suffixW);
         if (this.font.width(name) > availNameW) {
@@ -282,7 +296,7 @@ public class EnderWarpScreen extends Screen {
             return;
         }
         WaypointEntry target = filteredWaypoints.get(idx);
-        if (target.id().equals(data.currentWaypointId())) {
+        if (hasCurrentWaypoint && target.id().equals(data.currentWaypointId())) {
             return;
         }
         PacketDistributor.sendToServer(EnderWarpActionPayload.teleport(target.id()));
@@ -320,12 +334,15 @@ public class EnderWarpScreen extends Screen {
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
-        // Colored Shimmer / Create-Purple header title (matching FusedEssenceScreen!)
+        // Colored Shimmer / Create-Purple header title (matching FusedEssenceScreen)
         guiGraphics.drawCenteredString(this.font, EssenceVisuals.styledName(this.title.getString()),
                 leftPos + PANEL_W / 2, topPos + 9, 0xFFFFFF);
 
-        if (filteredWaypoints.size() <= 1 && (searchBox == null || searchBox.getValue().isBlank())) {
-            String hint = Component.translatable("screen.infinity_essence.warp.need_more").getString();
+        boolean noTargets = hasCurrentWaypoint ? filteredWaypoints.size() <= 1 : filteredWaypoints.isEmpty();
+        if (noTargets && (searchBox == null || searchBox.getValue().isBlank())) {
+            String hint = Component.translatable(allWaypoints.isEmpty()
+                    ? "screen.infinity_essence.warp.none_placed"
+                    : "screen.infinity_essence.warp.need_more").getString();
             int hw = this.font.width(hint);
             guiGraphics.drawString(this.font, hint, leftPos + (PANEL_W - hw) / 2, topPos + 152, 0xFF555555, false);
         }
@@ -339,14 +356,14 @@ public class EnderWarpScreen extends Screen {
         int fw = this.font.width(footer);
         guiGraphics.drawString(this.font, footer, leftPos + (PANEL_W - fw) / 2, topPos + PANEL_H - 21, 0xFF404040, false);
 
-        // Full details tooltip when hovering a waypoint button or reorder button
+        // Hover tooltips
         int start = currentPage * ROWS_PER_PAGE;
         for (int i = 0; i < ROWS_PER_PAGE; i++) {
             int idx = start + i;
             if (idx >= filteredWaypoints.size()) break;
             WaypointEntry entry = filteredWaypoints.get(idx);
             if (rowButtons.get(i).isMouseOver(mouseX, mouseY)) {
-                boolean isCurrent = entry.id().equals(data.currentWaypointId());
+                boolean isCurrent = hasCurrentWaypoint && entry.id().equals(data.currentWaypointId());
                 boolean sameDim = entry.dimension().equals(data.currentDimension());
                 List<Component> lines = new ArrayList<>();
                 lines.add(EssenceVisuals.styledName(entry.name()));
@@ -410,5 +427,54 @@ public class EnderWarpScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    /**
+     * Compact Waystones-style half-height stacked ▲ / ▼ arrow button rendered in crisp vanilla beveled style.
+     */
+    private static class MiniArrowButton extends Button {
+
+        private final boolean up;
+
+        MiniArrowButton(int x, int y, int width, int height, boolean up, OnPress onPress) {
+            super(x, y, width, height, Component.empty(), onPress, DEFAULT_NARRATION);
+            this.up = up;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+            int x = getX();
+            int y = getY();
+            int w = getWidth();
+            int h = getHeight();
+
+            int border = (this.active && this.isHoveredOrFocused()) ? 0xFFFFFFFF : 0xFF000000;
+            int bg = !this.active ? 0xFF6B6B6B : (this.isHoveredOrFocused() ? 0xFF9E9E9E : 0xFF8B8B8B);
+            int hi = !this.active ? 0xFF7A7A7A : 0xFFBDBDBD;
+            int sh = !this.active ? 0xFF4A4A4A : 0xFF555555;
+
+            guiGraphics.fill(x, y, x + w, y + h, border);
+            guiGraphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, bg);
+            guiGraphics.fill(x + 1, y + 1, x + w - 2, y + 2, hi);
+            guiGraphics.fill(x + 1, y + 1, x + 2, y + h - 2, hi);
+            guiGraphics.fill(x + 2, y + h - 2, x + w - 1, y + h - 1, sh);
+            guiGraphics.fill(x + w - 2, y + 2, x + w - 1, y + h - 1, sh);
+
+            // Pixel-crisp centered triangle arrow (▲ or ▼)
+            int arrowColor = this.active ? (this.isHoveredOrFocused() ? 0xFFFFFFA0 : 0xFFFFFFFF) : 0xFFA0A0A0;
+            int cx = x + w / 2;
+            int cy = y + h / 2;
+            if (up) {
+                guiGraphics.fill(cx, cy - 2, cx + 1, cy - 1, arrowColor);
+                guiGraphics.fill(cx - 1, cy - 1, cx + 2, cy, arrowColor);
+                guiGraphics.fill(cx - 2, cy, cx + 3, cy + 1, arrowColor);
+                guiGraphics.fill(cx - 3, cy + 1, cx + 4, cy + 2, arrowColor);
+            } else {
+                guiGraphics.fill(cx - 3, cy - 2, cx + 4, cy - 1, arrowColor);
+                guiGraphics.fill(cx - 2, cy - 1, cx + 3, cy, arrowColor);
+                guiGraphics.fill(cx - 1, cy, cx + 2, cy + 1, arrowColor);
+                guiGraphics.fill(cx, cy + 1, cx + 1, cy + 2, arrowColor);
+            }
+        }
     }
 }

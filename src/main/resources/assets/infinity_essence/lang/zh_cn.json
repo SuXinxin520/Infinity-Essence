@@ -20,7 +20,7 @@
   "tooltip.infinity_essence.special.clock": "✦ 专属光环：源头对 %s×%s×%s 空间内机器与方块施加时间加速（%s 倍速）",
   "tooltip.infinity_essence.special.milk_bucket": "✦ 专属效果：接触时自动清除玩家所有负面效果（保留全部正面增益）",
   "tooltip.infinity_essence.special.lodestone": "✦ 专属光环：源头自动牵引 %s×%s×%s 范围内的掉落物与经验球汇聚",
-  "tooltip.infinity_essence.special.ender_pearl": "✦ 专属效果：放置后成为传送点，接触自动弹出传送与命名界面（类传送石碑）",
+  "tooltip.infinity_essence.special.ender_pearl": "✦ 专属效果：放置后成为传送点，在原液中或手持本桶蹲下 + 右键空气打开传送界面（配置可改接触自动弹出）",
   "tooltip.infinity_essence.special.golden_apple": "✦ 专属效果：接触即获原版金苹果增益，离开后保持完整持续时间",
   "tooltip.infinity_essence.special.enchanted_golden_apple": "✦ 专属效果：接触即获原版附魔金苹果全套增益，离开后保持完整持续时间",
 
@@ -47,6 +47,7 @@
 
   "actionbar.infinity_essence.fused_switched": "◀ [%s/%s] %s ▶",
   "actionbar.infinity_essence.fused_auto_next": "▶ 已自动切换至 [%s/%s] %s",
+  "actionbar.infinity_essence.ender_warp_hint": "✦ 蹲下 + 右键空气 打开末影原液传送界面",
 
   "screen.infinity_essence.fused.title": "原液选择",
   "screen.infinity_essence.fused.search": "搜索",
@@ -74,6 +75,7 @@
 
   "screen.infinity_essence.warp.title": "末影原液传送",
   "screen.infinity_essence.warp.rename": "传送点名称",
+  "screen.infinity_essence.warp.rename_stand_hint": "站在末影原液源头处可重命名当前传送点",
   "screen.infinity_essence.warp.save_name": "保存",
   "screen.infinity_essence.warp.search": "搜索传送点",
   "screen.infinity_essence.warp.search_hint": "搜索传送点名称或维度...",
@@ -82,6 +84,7 @@
   "screen.infinity_essence.warp.dim_overworld": "主世界",
   "screen.infinity_essence.warp.dim_nether": "下界",
   "screen.infinity_essence.warp.dim_end": "末地",
+  "screen.infinity_essence.warp.none_placed": "尚未放置任何末影珍珠原液源头",
   "screen.infinity_essence.warp.need_more": "再放置一处末影珍珠原液即可互相传送",
   "screen.infinity_essence.warp.page_with_cost": "%s / %s 页 · 消耗 %s 级经验",
   "screen.infinity_essence.warp.tooltip_dim": "维度：%s",
@@ -244,6 +247,7 @@
   "infinity_essence.configuration.lodestoneRadius": "磁石原液吸物半径（格）",
   "infinity_essence.configuration.lodestonePullSpeed": "磁石原液吸物牵引速度",
   "infinity_essence.configuration.enableEnderPearlEssenceEffect": "启用末影珍珠原液传送网络",
+  "infinity_essence.configuration.enderPearlOpenMode": "末影珍珠原液传送界面打开方式",
   "infinity_essence.configuration.enderPearlCrossDimension": "末影珍珠原液允许跨维度传送",
   "infinity_essence.configuration.enderPearlTeleportXpLevels": "末影珍珠原液传送消耗等级",
   "infinity_essence.configuration.enableGoldenAppleEssenceEffect": "启用金苹果原液增益效果",

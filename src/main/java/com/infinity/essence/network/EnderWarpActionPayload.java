@@ -40,6 +40,9 @@ public record EnderWarpActionPayload(
     public static final byte ACTION_TELEPORT = 0;
     public static final byte ACTION_RENAME = 1;
     public static final byte ACTION_MOVE = 2;
+    public static final byte ACTION_OPEN = 3;
+
+    private static final UUID NIL_UUID = new UUID(0L, 0L);
 
     public static final Type<EnderWarpActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(InfinityEssenceMod.MODID, "ender_warp_action"));
@@ -57,6 +60,10 @@ public record EnderWarpActionPayload(
 
     public static EnderWarpActionPayload move(UUID targetId, int delta) {
         return new EnderWarpActionPayload(ACTION_MOVE, targetId, "", delta);
+    }
+
+    public static EnderWarpActionPayload requestOpen() {
+        return new EnderWarpActionPayload(ACTION_OPEN, NIL_UUID, "", 0);
     }
 
     private static void encode(RegistryFriendlyByteBuf buf, EnderWarpActionPayload payload) {
@@ -102,6 +109,11 @@ public record EnderWarpActionPayload(
 
             if (payload.action == ACTION_MOVE) {
                 data.move(payload.targetId, payload.delta);
+                return;
+            }
+
+            if (payload.action == ACTION_OPEN) {
+                EssenceLiquidBlock.openEnderWarpForPlayer(player, false);
                 return;
             }
 

@@ -20,7 +20,7 @@
   "tooltip.infinity_essence.special.clock": "✦ Source Aura: Accelerates machines & blocks in %sx%sx%s cube (%sx speed)",
   "tooltip.infinity_essence.special.milk_bucket": "✦ Special Effect: Purifies all harmful effects on contact (keeps positive buffs)",
   "tooltip.infinity_essence.special.lodestone": "✦ Source Aura: Magnetically pulls items & XP orbs in %sx%sx%s cube",
-  "tooltip.infinity_essence.special.ender_pearl": "✦ Special Effect: Registers a warp point; touch to open Waystone-style warp GUI",
+  "tooltip.infinity_essence.special.ender_pearl": "✦ Special Effect: Registers a warp point; Sneak + Right-Click Air in pool or holding bucket to warp (configurable)",
   "tooltip.infinity_essence.special.golden_apple": "✦ Special Effect: Grants vanilla Golden Apple buffs on contact (full duration kept on exit)",
   "tooltip.infinity_essence.special.enchanted_golden_apple": "✦ Special Effect: Grants vanilla Enchanted Golden Apple buffs on contact (full duration kept on exit)",
 
@@ -47,6 +47,7 @@
 
   "actionbar.infinity_essence.fused_switched": "◀ [%s/%s] %s ▶",
   "actionbar.infinity_essence.fused_auto_next": "▶ Auto-switched to [%s/%s] %s",
+  "actionbar.infinity_essence.ender_warp_hint": "✦ Sneak + Right-Click Air to open Ender Essence Warp GUI",
 
   "screen.infinity_essence.fused.title": "Select Essence",
   "screen.infinity_essence.fused.search": "Search",
@@ -74,6 +75,7 @@
 
   "screen.infinity_essence.warp.title": "Ender Essence Warp",
   "screen.infinity_essence.warp.rename": "Waypoint Name",
+  "screen.infinity_essence.warp.rename_stand_hint": "Stand in an Ender Essence source to rename it",
   "screen.infinity_essence.warp.save_name": "Save",
   "screen.infinity_essence.warp.search": "Search Waypoints",
   "screen.infinity_essence.warp.search_hint": "Search name or dimension...",
@@ -82,6 +84,7 @@
   "screen.infinity_essence.warp.dim_overworld": "Overworld",
   "screen.infinity_essence.warp.dim_nether": "Nether",
   "screen.infinity_essence.warp.dim_end": "The End",
+  "screen.infinity_essence.warp.none_placed": "No Ender Pearl Essence sources placed yet",
   "screen.infinity_essence.warp.need_more": "Place another Ender Pearl Essence to warp between points",
   "screen.infinity_essence.warp.page_with_cost": "Page %s / %s · Cost: %s lvl",
   "screen.infinity_essence.warp.tooltip_dim": "Dimension: %s",
@@ -244,6 +247,7 @@
   "infinity_essence.configuration.lodestoneRadius": "Lodestone Magnet Radius",
   "infinity_essence.configuration.lodestonePullSpeed": "Lodestone Pull Speed",
   "infinity_essence.configuration.enableEnderPearlEssenceEffect": "Enable Ender Pearl Warp Network",
+  "infinity_essence.configuration.enderPearlOpenMode": "Ender Pearl Warp Open Mode",
   "infinity_essence.configuration.enderPearlCrossDimension": "Allow Cross-Dimension Warping",
   "infinity_essence.configuration.enderPearlTeleportXpLevels": "Ender Pearl Warp XP Level Cost",
   "infinity_essence.configuration.enableGoldenAppleEssenceEffect": "Enable Golden Apple Contact Buffs",
