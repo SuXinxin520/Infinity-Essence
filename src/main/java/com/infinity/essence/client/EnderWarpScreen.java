@@ -32,7 +32,7 @@ public class EnderWarpScreen extends Screen {
 
     private static final UUID NIL_UUID = new UUID(0L, 0L);
 
-    private static final int PANEL_W = 328;
+    private static final int PANEL_W = 256;
     private static final int PANEL_H = 228;
     private static final int ROWS_PER_PAGE = 5;
     private static final int ROW_H = 22;
@@ -73,7 +73,7 @@ public class EnderWarpScreen extends Screen {
 
         // Current waypoint name edit box + Save button
         String currentName = findCurrentName();
-        this.renameBox = new EditBox(this.font, leftPos + 10, topPos + 26, 256, 18,
+        this.renameBox = new EditBox(this.font, leftPos + 10, topPos + 26, 186, 18,
                 Component.translatable("screen.infinity_essence.warp.rename"));
         this.renameBox.setMaxLength(32);
         if (hasCurrentWaypoint) {
@@ -96,7 +96,7 @@ public class EnderWarpScreen extends Screen {
                 updateLocalName(trimmed);
                 refreshList();
             }
-        }).bounds(leftPos + 270, topPos + 26, 48, 18).build();
+        }).bounds(leftPos + 200, topPos + 26, 46, 18).build();
         this.saveNameButton.active = hasCurrentWaypoint;
         this.addRenderableWidget(this.saveNameButton);
 
@@ -113,7 +113,7 @@ public class EnderWarpScreen extends Screen {
         this.searchBox.setFocused(false);
         this.addRenderableWidget(this.searchBox);
 
-        // 5 Waypoint rows: [Main Warp Button (288px)] + Waystones-style stacked [▲ / ▼ (18x10 each)] flush right!
+        // 5 Waypoint rows: [Main Warp Button (216px)] + Waystones-style stacked [▲ / ▼ (18x10 each)] flush right!
         this.rowButtons.clear();
         this.upButtons.clear();
         this.downButtons.clear();
@@ -122,17 +122,17 @@ public class EnderWarpScreen extends Screen {
             int ry = topPos + 74 + i * ROW_H;
 
             Button rowBtn = Button.builder(Component.empty(), btn -> onClickRow(rowIndex))
-                    .bounds(leftPos + 10, ry, 288, 20)
+                    .bounds(leftPos + 10, ry, 216, 20)
                     .build();
             this.rowButtons.add(rowBtn);
             this.addRenderableWidget(rowBtn);
 
-            MiniArrowButton upBtn = new MiniArrowButton(leftPos + 300, ry, 18, 10, true,
+            MiniArrowButton upBtn = new MiniArrowButton(leftPos + 228, ry, 18, 10, true,
                     btn -> onMoveRow(rowIndex, -1));
             this.upButtons.add(upBtn);
             this.addRenderableWidget(upBtn);
 
-            MiniArrowButton downBtn = new MiniArrowButton(leftPos + 300, ry + 10, 18, 10, false,
+            MiniArrowButton downBtn = new MiniArrowButton(leftPos + 228, ry + 10, 18, 10, false,
                     btn -> onMoveRow(rowIndex, 1));
             this.downButtons.add(downBtn);
             this.addRenderableWidget(downBtn);
@@ -257,7 +257,7 @@ public class EnderWarpScreen extends Screen {
 
         String suffix = " | " + dimText + " | " + coordsText + " | " + distText;
         String name = entry.name();
-        int maxPixels = 276;
+        int maxPixels = 204;
         int suffixW = this.font.width(suffix);
         int availNameW = Math.max(24, maxPixels - suffixW);
         if (this.font.width(name) > availNameW) {

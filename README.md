@@ -2,7 +2,7 @@
 
 > **作者**：苏昕昕  
 > **支持版本**：Minecraft `1.21.1` · **NeoForge**  
-> **最新版本**：`v2.4.2`
+> **最新版本**：`v2.4.3`
 
 一款围绕**「经验递进获取空白原液桶 → 绑定任意方块或物品 → 遇水生成对应产物」**打造的 Minecraft 1.21.1 NeoForge 模组。
 
@@ -49,7 +49,7 @@
 
 ## 下载使用
 
-前往右侧 **Releases** 页面下载 `infinity_essence-1.21.1-neoforge-2.4.2.jar`，放入 Minecraft 1.21.1 NeoForge 的 `mods` 文件夹即可。
+前往右侧 **Releases** 页面下载 `infinity_essence-1.21.1-neoforge-2.4.3.jar`，放入 Minecraft 1.21.1 NeoForge 的 `mods` 文件夹即可。
 
 ## 本地构建
 
@@ -59,7 +59,7 @@
 ./gradlew build
 ```
 
-构建产物位于 `build/libs/infinity_essence-1.21.1-neoforge-2.4.2.jar`。
+构建产物位于 `build/libs/infinity_essence-1.21.1-neoforge-2.4.3.jar`。
 
 ## 许可证
 
