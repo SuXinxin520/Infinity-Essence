@@ -194,6 +194,12 @@ public class EssenceBucketItem extends BucketItem {
             }
             tooltip.add(Component.translatable("tooltip.infinity_essence.bound_bucket.water_block")
                     .withStyle(ChatFormatting.GRAY));
+
+            if (EssenceFluidBlockEntity.LODESTONE_ID.equals(boundBlockId) && ModConfigs.enableLodestoneEssenceEffect) {
+                int size = ModConfigs.lodestoneRadius * 2 + 1;
+                tooltip.add(Component.translatable("tooltip.infinity_essence.special.lodestone", size, size, size)
+                        .withStyle(ChatFormatting.AQUA));
+            }
         } else if (boundItemId != null) {
             Item item = BuiltInRegistries.ITEM.getOptional(boundItemId).orElse(Items.AIR);
             if (item != Items.AIR) {
@@ -217,6 +223,18 @@ public class EssenceBucketItem extends BucketItem {
                 tooltip.add(Component.translatable("tooltip.infinity_essence.special.clock",
                                 size, size, size, ModConfigs.clockBlockEntityExtraTicks + 1)
                         .withStyle(ChatFormatting.GOLD));
+            } else if (EssenceFluidBlockEntity.MILK_BUCKET_ID.equals(boundItemId) && ModConfigs.enableMilkEssenceEffect) {
+                tooltip.add(Component.translatable("tooltip.infinity_essence.special.milk_bucket")
+                        .withStyle(ChatFormatting.WHITE));
+            } else if (EssenceFluidBlockEntity.ENDER_PEARL_ID.equals(boundItemId) && ModConfigs.enableEnderPearlEssenceEffect) {
+                tooltip.add(Component.translatable("tooltip.infinity_essence.special.ender_pearl")
+                        .withStyle(ChatFormatting.DARK_AQUA));
+            } else if (EssenceFluidBlockEntity.GOLDEN_APPLE_ID.equals(boundItemId) && ModConfigs.enableGoldenAppleEssenceEffect) {
+                tooltip.add(Component.translatable("tooltip.infinity_essence.special.golden_apple")
+                        .withStyle(ChatFormatting.GOLD));
+            } else if (EssenceFluidBlockEntity.ENCHANTED_GOLDEN_APPLE_ID.equals(boundItemId) && ModConfigs.enableEnchantedGoldenAppleEssenceEffect) {
+                tooltip.add(Component.translatable("tooltip.infinity_essence.special.enchanted_golden_apple")
+                        .withStyle(ChatFormatting.LIGHT_PURPLE));
             }
         }
 

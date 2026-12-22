@@ -224,22 +224,43 @@ public class FusedEssenceScreen extends Screen {
     }
 
     /**
-     * Override renderBackground so Minecraft 1.21.1 does NOT apply Gaussian blur over our panel and title!
+     * Override renderBackground so Minecraft 1.21.1 does NOT apply Gaussian blur over our panel and title.
+     * Renders an authentic vanilla Minecraft beveled stone-gray GUI window matching vanilla Button/EditBox widgets.
      */
     @Override
     public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        // Crisp dim backdrop without blur shader
-        guiGraphics.fill(0, 0, this.width, this.height, 0x7A090711);
+        // Subtle dim backdrop without Gaussian blur
+        guiGraphics.fill(0, 0, this.width, this.height, 0x80101010);
+        drawVanillaPanel(guiGraphics, leftPos, topPos, PANEL_W, PANEL_H);
+    }
 
-        int accentBorder = EssenceVisuals.getDefaultFluidTint();
-        // Outer crisp 2px accent border
-        guiGraphics.fill(leftPos - 2, topPos - 2, leftPos + PANEL_W + 2, topPos + PANEL_H + 2, accentBorder);
-        // Solid high-contrast dark panel body
-        guiGraphics.fill(leftPos, topPos, leftPos + PANEL_W, topPos + PANEL_H, 0xFF171326);
-        // Crisp header bar
-        guiGraphics.fill(leftPos, topPos, leftPos + PANEL_W, topPos + 24, 0xFF261D3D);
-        // Header divider line
-        guiGraphics.fill(leftPos, topPos + 24, leftPos + PANEL_W, topPos + 25, accentBorder);
+    public static void drawVanillaPanel(GuiGraphics guiGraphics, int x, int y, int w, int h) {
+        // Outer 1px black frame
+        guiGraphics.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF000000);
+        // Classic Minecraft panel interior (#C6C6C6)
+        guiGraphics.fill(x, y, x + w, y + h, 0xFFC6C6C6);
+        // Top & left raised white highlight (2px)
+        guiGraphics.fill(x, y, x + w - 1, y + 2, 0xFFFFFFFF);
+        guiGraphics.fill(x, y, x + 2, y + h - 1, 0xFFFFFFFF);
+        // Bottom & right raised dark shadow (2px)
+        guiGraphics.fill(x + 1, y + h - 2, x + w, y + h, 0xFF555555);
+        guiGraphics.fill(x + w - 2, y + 1, x + w, y + h, 0xFF555555);
+        // Corner transition pixels
+        guiGraphics.fill(x + w - 2, y, x + w, y + 2, 0xFFC6C6C6);
+        guiGraphics.fill(x, y + h - 2, x + 2, y + h, 0xFFC6C6C6);
+    }
+
+    public static void drawVanillaSlot(GuiGraphics guiGraphics, int sx, int sy, int size, boolean selected, boolean poured) {
+        if (selected) {
+            // Crisp highlight border around selected vanilla slot
+            guiGraphics.fill(sx, sy, sx + size, sy + size, 0xFF3C8527);
+            guiGraphics.fill(sx + 1, sy + 1, sx + size - 1, sy + size - 1, poured ? 0xFF7B857B : 0xFFA2BD9E);
+            return;
+        }
+        // Classic Minecraft inset slot bevel (#373737 top/left, #FFFFFF bottom/right, #8B8B8B center)
+        guiGraphics.fill(sx + 1, sy + 1, sx + size - 1, sy + size - 1, 0xFF373737);
+        guiGraphics.fill(sx + 2, sy + 2, sx + size - 1, sy + size - 1, 0xFFFFFFFF);
+        guiGraphics.fill(sx + 2, sy + 2, sx + size - 2, sy + size - 2, poured ? 0xFF767676 : 0xFF8B8B8B);
     }
 
     @Override
@@ -250,16 +271,15 @@ public class FusedEssenceScreen extends Screen {
         ItemStack bucketStack = getBucketStack();
         FusedEssenceBucketItem fusedItem = (bucketStack != null && bucketStack.getItem() instanceof FusedEssenceBucketItem f) ? f : null;
 
-        // Crisp, bright, high-contrast header title (drawn AFTER super.render so nothing blurs or dims it!)
+        // Classic vanilla dark-gray header title (no drop shadow, matching Chest / Crafting Table UI)
         String rawTitle = bucketStack != null
                 ? Component.translatable(bucketStack.getDescriptionId()).getString()
                 : this.title.getString();
-        guiGraphics.drawCenteredString(this.font, EssenceVisuals.styledName(rawTitle),
-                leftPos + PANEL_W / 2, topPos + 8, 0xFFFFFF);
+        int titleW = this.font.width(rawTitle);
+        guiGraphics.drawString(this.font, rawTitle, leftPos + (PANEL_W - titleW) / 2, topPos + 10, 0xFF404040, false);
 
-        // Render 9x5 item grid
+        // Render 9x5 vanilla item grid
         Minecraft mc = Minecraft.getInstance();
-        int accentBorder = EssenceVisuals.getDefaultFluidTint();
         int startIdx = currentPage * PAGE_SIZE;
         int endIdx = Math.min(filteredEntries.size(), startIdx + PAGE_SIZE);
         EssenceEntry hoveredEntry = null;
@@ -279,13 +299,7 @@ public class FusedEssenceScreen extends Screen {
                 boolean isSelected = currentSelected != null && currentSelected.sameTarget(entry);
                 boolean isHovered = mouseX >= sx && mouseX < sx + SLOT_SIZE && mouseY >= sy && mouseY < sy + SLOT_SIZE;
 
-                // Slot frame & background
-                if (isSelected) {
-                    guiGraphics.fill(sx, sy, sx + SLOT_SIZE, sy + SLOT_SIZE, accentBorder);
-                    guiGraphics.fill(sx + 1, sy + 1, sx + SLOT_SIZE - 1, sy + SLOT_SIZE - 1, isPoured ? 0xFF2D273B : 0xFF3E2963);
-                } else {
-                    guiGraphics.fill(sx + 1, sy + 1, sx + SLOT_SIZE - 1, sy + SLOT_SIZE - 1, isPoured ? 0xFF1F1E24 : 0xFF2A2440);
-                }
+                drawVanillaSlot(guiGraphics, sx, sy, SLOT_SIZE, isSelected, isPoured);
 
                 ItemStack icon = entry.toDisplayStack(mc.level != null ? mc.level.registryAccess() : null);
                 if (!icon.isEmpty()) {
@@ -296,36 +310,36 @@ public class FusedEssenceScreen extends Screen {
                 if (isPoured) {
                     guiGraphics.pose().pushPose();
                     guiGraphics.pose().translate(0, 0, 200);
-                    guiGraphics.fill(sx + 1, sy + 1, sx + SLOT_SIZE - 1, sy + SLOT_SIZE - 1, 0xA8202024);
-                    // Crisp small muted checkmark in bottom-right corner
-                    guiGraphics.drawString(this.font, "✓", sx + 12, sy + 11, 0xFF9EA6B8, true);
+                    guiGraphics.fill(sx + 2, sy + 2, sx + SLOT_SIZE - 2, sy + SLOT_SIZE - 2, 0x99555555);
+                    guiGraphics.drawString(this.font, "✓", sx + 12, sy + 11, 0xFFE8FFE8, true);
                     guiGraphics.pose().popPose();
                 }
 
                 if (isHovered) {
                     guiGraphics.pose().pushPose();
                     guiGraphics.pose().translate(0, 0, 250);
-                    guiGraphics.fill(sx + 1, sy + 1, sx + SLOT_SIZE - 1, sy + SLOT_SIZE - 1, 0x48FFFFFF);
+                    guiGraphics.fill(sx + 2, sy + 2, sx + SLOT_SIZE - 2, sy + SLOT_SIZE - 2, 0x80FFFFFF);
                     guiGraphics.pose().popPose();
                     hoveredEntry = entry;
                     hoveredPoured = isPoured;
                 }
             } else {
-                // Empty unused slot
-                guiGraphics.fill(sx + 1, sy + 1, sx + SLOT_SIZE - 1, sy + SLOT_SIZE - 1, 0xFF1E1A2E);
+                // Empty unused vanilla slot
+                drawVanillaSlot(guiGraphics, sx, sy, SLOT_SIZE, false, false);
             }
         }
 
         if (filteredEntries.isEmpty()) {
-            guiGraphics.drawCenteredString(this.font,
-                    Component.translatable("screen.infinity_essence.fused.empty_search").withStyle(ChatFormatting.GRAY),
-                    leftPos + PANEL_W / 2, gridTop + 44, 0xCCCCCC);
+            String emptyText = Component.translatable("screen.infinity_essence.fused.empty_search").getString();
+            int ew = this.font.width(emptyText);
+            guiGraphics.drawString(this.font, emptyText, leftPos + (PANEL_W - ew) / 2, gridTop + 44, 0xFF555555, false);
         }
 
-        // Crisp page indicator
-        Component pageLabel = Component.translatable("screen.infinity_essence.fused.page_info",
-                currentPage + 1, totalPages, filteredEntries.size());
-        guiGraphics.drawCenteredString(this.font, pageLabel, leftPos + PANEL_W / 2, topPos + PANEL_H - 21, 0xF0ECFF);
+        // Crisp vanilla dark-gray page indicator
+        String pageText = Component.translatable("screen.infinity_essence.fused.page_info",
+                currentPage + 1, totalPages, filteredEntries.size()).getString();
+        int pw = this.font.width(pageText);
+        guiGraphics.drawString(this.font, pageText, leftPos + (PANEL_W - pw) / 2, topPos + PANEL_H - 21, 0xFF404040, false);
 
         // Tooltip for hovered entry
         if (hoveredEntry != null) {

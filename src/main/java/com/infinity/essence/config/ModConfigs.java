@@ -179,7 +179,7 @@ public class ModConfigs {
     private static final ModConfigSpec.DoubleValue BACKTANK_AIR_PERCENT_PER_INTERVAL;
     private static final ModConfigSpec.DoubleValue BACKTANK_AIR_FLAT_PER_INTERVAL;
 
-    // ==================== 9. 专属原液效果设置 ====================
+    // ==================== 8. 专属原液效果设置 ====================
     private static final ModConfigSpec.BooleanValue ENABLE_BONE_MEAL_ESSENCE_EFFECT;
     private static final ModConfigSpec.IntValue BONE_MEAL_RADIUS;
     private static final ModConfigSpec.IntValue BONE_MEAL_INTERVAL_TICKS;
@@ -191,6 +191,15 @@ public class ModConfigs {
     private static final ModConfigSpec.IntValue CLOCK_RANDOM_TICK_EXTRA_ATTEMPTS;
     private static final ModConfigSpec.BooleanValue CLOCK_ALLOW_STACKING;
     private static final ModConfigSpec.ConfigValue<List<? extends String>> CLOCK_BLACKLISTED_BLOCKS;
+    private static final ModConfigSpec.BooleanValue ENABLE_MILK_ESSENCE_EFFECT;
+    private static final ModConfigSpec.BooleanValue ENABLE_LODESTONE_ESSENCE_EFFECT;
+    private static final ModConfigSpec.IntValue LODESTONE_RADIUS;
+    private static final ModConfigSpec.DoubleValue LODESTONE_PULL_SPEED;
+    private static final ModConfigSpec.BooleanValue ENABLE_ENDER_PEARL_ESSENCE_EFFECT;
+    private static final ModConfigSpec.BooleanValue ENDER_PEARL_CROSS_DIMENSION;
+    private static final ModConfigSpec.IntValue ENDER_PEARL_TELEPORT_XP_LEVELS;
+    private static final ModConfigSpec.BooleanValue ENABLE_GOLDEN_APPLE_ESSENCE_EFFECT;
+    private static final ModConfigSpec.BooleanValue ENABLE_ENCHANTED_GOLDEN_APPLE_ESSENCE_EFFECT;
 
     static {
         // 1. 指令与独立经验机制
@@ -601,7 +610,7 @@ public class ModConfigs {
         BUILDER.comment(
                 "==========================================",
                 "8. 专属原液效果设置（全部支持热加载）",
-                "含：骨粉原液 9×9 灌溉催熟、时钟原液 9×9×9 时间加速。",
+                "含：骨粉原液 9×9 灌溉催熟、时钟原液 9×9×9 时间加速、牛奶桶净化、磁石吸物、末影珍珠传送、金苹果/附魔金苹果增益。",
                 "=========================================="
         ).translation("infinity_essence.configuration.special_essence").push("special_essence");
 
@@ -664,6 +673,51 @@ public class ModConfigs {
                         () -> "",
                         obj -> obj instanceof String s && ResourceLocation.tryParse(s) != null
                 );
+
+        ENABLE_MILK_ESSENCE_EFFECT = BUILDER
+                .comment("启用「牛奶桶-原液桶」接触净化效果（默认 true）：接触时自动清除玩家所有负面药水效果，不清除正面增益")
+                .translation("infinity_essence.configuration.enableMilkEssenceEffect")
+                .define("enableMilkEssenceEffect", true);
+
+        ENABLE_LODESTONE_ESSENCE_EFFECT = BUILDER
+                .comment("启用「磁石-原液桶」源头磁铁吸物效果（默认 true）：以源头为中心缓慢牵引周围掉落物与经验球汇聚到源头处")
+                .translation("infinity_essence.configuration.enableLodestoneEssenceEffect")
+                .define("enableLodestoneEssenceEffect", true);
+
+        LODESTONE_RADIUS = BUILDER
+                .comment("磁石原液源头吸物正方体半径（默认 4，即 9×9×9 范围，上限 16）")
+                .translation("infinity_essence.configuration.lodestoneRadius")
+                .defineInRange("lodestoneRadius", 4, 1, 16);
+
+        LODESTONE_PULL_SPEED = BUILDER
+                .comment("磁石原液源头牵引掉落物与经验球的速度系数（默认 0.18，范围 0.02~1.0）")
+                .translation("infinity_essence.configuration.lodestonePullSpeed")
+                .defineInRange("lodestonePullSpeed", 0.18, 0.02, 1.0);
+
+        ENABLE_ENDER_PEARL_ESSENCE_EFFECT = BUILDER
+                .comment("启用「末影珍珠-原液桶」传送点网络效果（默认 true）：放置后自动记录为传送点，玩家接触即弹出类似传送石碑的传送与命名界面")
+                .translation("infinity_essence.configuration.enableEnderPearlEssenceEffect")
+                .define("enableEnderPearlEssenceEffect", true);
+
+        ENDER_PEARL_CROSS_DIMENSION = BUILDER
+                .comment("末影珍珠原液传送是否允许跨维度传送（默认 true）")
+                .translation("infinity_essence.configuration.enderPearlCrossDimension")
+                .define("enderPearlCrossDimension", true);
+
+        ENDER_PEARL_TELEPORT_XP_LEVELS = BUILDER
+                .comment("每次使用末影珍珠原液传送消耗的经验等级（默认 0 即免费）")
+                .translation("infinity_essence.configuration.enderPearlTeleportXpLevels")
+                .defineInRange("enderPearlTeleportXpLevels", 0, 0, 100);
+
+        ENABLE_GOLDEN_APPLE_ESSENCE_EFFECT = BUILDER
+                .comment("启用「金苹果-原液桶」接触增益效果（默认 true）：接触即获得原版金苹果效果（生命恢复 II 5秒 + 伤害吸收 I 2分钟），离开后保留完整持续时间")
+                .translation("infinity_essence.configuration.enableGoldenAppleEssenceEffect")
+                .define("enableGoldenAppleEssenceEffect", true);
+
+        ENABLE_ENCHANTED_GOLDEN_APPLE_ESSENCE_EFFECT = BUILDER
+                .comment("启用「附魔金苹果-原液桶」接触增益效果（默认 true）：接触即获得原版附魔金苹果效果（生命恢复 II 20秒 + 伤害吸收 IV 2分钟 + 抗性提升 I 5分钟 + 防火 I 5分钟），离开后保留完整持续时间")
+                .translation("infinity_essence.configuration.enableEnchantedGoldenAppleEssenceEffect")
+                .define("enableEnchantedGoldenAppleEssenceEffect", true);
 
         BUILDER.pop();
 
@@ -853,6 +907,15 @@ public class ModConfigs {
     public static int clockRandomTickExtraAttempts = 4;
     public static boolean clockAllowStacking = false;
     public static Set<ResourceLocation> clockBlacklistedBlocks = new HashSet<>();
+    public static boolean enableMilkEssenceEffect = true;
+    public static boolean enableLodestoneEssenceEffect = true;
+    public static int lodestoneRadius = 4;
+    public static double lodestonePullSpeed = 0.18;
+    public static boolean enableEnderPearlEssenceEffect = true;
+    public static boolean enderPearlCrossDimension = true;
+    public static int enderPearlTeleportXpLevels = 0;
+    public static boolean enableGoldenAppleEssenceEffect = true;
+    public static boolean enableEnchantedGoldenAppleEssenceEffect = true;
 
     public static void setClientVisualRefreshCallback(Runnable callback) {
         clientVisualRefreshCallback = callback;
@@ -961,6 +1024,15 @@ public class ModConfigs {
         clockRandomTickExtraAttempts = Math.max(0, Math.min(32, CLOCK_RANDOM_TICK_EXTRA_ATTEMPTS.get()));
         clockAllowStacking = CLOCK_ALLOW_STACKING.get();
         clockBlacklistedBlocks = parseIdList(CLOCK_BLACKLISTED_BLOCKS.get());
+        enableMilkEssenceEffect = ENABLE_MILK_ESSENCE_EFFECT.get();
+        enableLodestoneEssenceEffect = ENABLE_LODESTONE_ESSENCE_EFFECT.get();
+        lodestoneRadius = Math.max(1, Math.min(16, LODESTONE_RADIUS.get()));
+        lodestonePullSpeed = Math.max(0.02, Math.min(1.0, LODESTONE_PULL_SPEED.get()));
+        enableEnderPearlEssenceEffect = ENABLE_ENDER_PEARL_ESSENCE_EFFECT.get();
+        enderPearlCrossDimension = ENDER_PEARL_CROSS_DIMENSION.get();
+        enderPearlTeleportXpLevels = Math.max(0, ENDER_PEARL_TELEPORT_XP_LEVELS.get());
+        enableGoldenAppleEssenceEffect = ENABLE_GOLDEN_APPLE_ESSENCE_EFFECT.get();
+        enableEnchantedGoldenAppleEssenceEffect = ENABLE_ENCHANTED_GOLDEN_APPLE_ESSENCE_EFFECT.get();
 
         EssenceCatalog.invalidateCache();
 

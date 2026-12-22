@@ -2,8 +2,10 @@ package com.infinity.essence.block;
 
 import com.infinity.essence.compat.create.CreateBacktankCompat;
 import com.infinity.essence.config.ModConfigs;
+import com.infinity.essence.data.EssenceWaypointData;
 import com.infinity.essence.fluid.EssenceFluid;
 import com.infinity.essence.item.EssenceBucketItem;
+import com.infinity.essence.network.OpenEnderWarpScreenPayload;
 import com.infinity.essence.registry.ModBlockEntities;
 import com.infinity.essence.registry.ModBlocks;
 import com.infinity.essence.registry.ModFluids;
@@ -11,6 +13,7 @@ import com.infinity.essence.util.DurabilityRepairHelper;
 import com.infinity.essence.util.EssenceVisuals;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -22,6 +25,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -44,6 +51,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -60,6 +68,8 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
     private static final double MAX_VANILLA_SATURATION = 20.0;
 
     private static final Map<UUID, Long> LAST_EFFECT_TICK = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> ENDER_LAST_CONTACT_TICK = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> ENDER_WARP_COOLDOWN_UNTIL = new ConcurrentHashMap<>();
 
     public EssenceLiquidBlock(FlowingFluid fluid, Properties properties) {
         super(fluid, properties);
@@ -411,6 +421,16 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
     }
 
     @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (level instanceof ServerLevel sl
+                && state.hasProperty(LEVEL) && state.getValue(LEVEL) == 0
+                && (!newState.is(this) || !newState.hasProperty(LEVEL) || newState.getValue(LEVEL) != 0)) {
+            EssenceWaypointData.get(sl.getServer()).removeAt(sl.dimension().location(), pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
     public ItemStack pickupBlock(@Nullable Player player, LevelAccessor level, BlockPos pos, BlockState state) {
         if (state.getValue(LEVEL) == 0) {
             ResourceLocation boundBlockId = null;
@@ -420,6 +440,9 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
                 boundBlockId = be.getBoundBlockId();
                 boundItemId = be.getBoundItemId();
                 boundExtraNbt = be.getBoundExtraNbt();
+            }
+            if (level instanceof ServerLevel sl) {
+                EssenceWaypointData.get(sl.getServer()).removeAt(sl.dimension().location(), pos);
             }
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL_IMMEDIATE);
             if (boundBlockId != null) {
@@ -447,9 +470,162 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             if (ModConfigs.enablePlayerRecovery) {
                 handlePlayerContact(level, player);
             }
+            if (level instanceof ServerLevel serverLevel) {
+                handleSpecialPlayerContact(serverLevel, pos, state, player);
+            }
         } else if (ModConfigs.enableHostileExecution && entity instanceof LivingEntity living && entity instanceof Enemy) {
             handleHostileContact(level, living);
         }
+    }
+
+    private static void handleSpecialPlayerContact(ServerLevel level, BlockPos pos, BlockState state, ServerPlayer player) {
+        if (!(level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be)) {
+            return;
+        }
+        EssenceFluidBlockEntity.SpecialType type = be.getSpecialType();
+        if (type == EssenceFluidBlockEntity.SpecialType.NONE) {
+            return;
+        }
+
+        switch (type) {
+            case MILK_BUCKET -> {
+                if (ModConfigs.enableMilkEssenceEffect) {
+                    cureHarmfulEffects(level, player);
+                }
+            }
+            case GOLDEN_APPLE -> {
+                if (ModConfigs.enableGoldenAppleEssenceEffect) {
+                    applyGoldenAppleEffects(player, false);
+                }
+            }
+            case ENCHANTED_GOLDEN_APPLE -> {
+                if (ModConfigs.enableEnchantedGoldenAppleEssenceEffect) {
+                    applyGoldenAppleEffects(player, true);
+                }
+            }
+            case ENDER_PEARL -> {
+                if (ModConfigs.enableEnderPearlEssenceEffect) {
+                    handleEnderPearlContact(level, pos, state, player);
+                }
+            }
+            default -> {}
+        }
+    }
+
+    private static void cureHarmfulEffects(ServerLevel level, ServerPlayer player) {
+        List<Holder<MobEffect>> toRemove = new java.util.ArrayList<>();
+        for (MobEffectInstance instance : player.getActiveEffects()) {
+            if (instance.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) {
+                toRemove.add(instance.getEffect());
+            }
+        }
+        if (toRemove.isEmpty()) {
+            return;
+        }
+        for (Holder<MobEffect> effect : toRemove) {
+            player.removeEffect(effect);
+        }
+        level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,
+                SoundSource.PLAYERS, 0.7f, 1.35f);
+        level.sendParticles(ParticleTypes.CLOUD,
+                player.getX(), player.getY() + 1.0, player.getZ(),
+                8, 0.35, 0.45, 0.35, 0.02);
+    }
+
+    private static void applyGoldenAppleEffects(ServerPlayer player, boolean enchanted) {
+        if (!enchanted) {
+            // Exact vanilla Golden Apple effects: Regeneration II (5s) + Absorption I (2min)
+            refreshBuff(player, MobEffects.REGENERATION, 100, 1);
+            refreshAbsorption(player, 2400, 0);
+        } else {
+            // Exact vanilla Enchanted Golden Apple effects:
+            // Regeneration II (20s) + Absorption IV (2min) + Resistance I (5min) + Fire Resistance I (5min)
+            refreshBuff(player, MobEffects.REGENERATION, 400, 1);
+            refreshAbsorption(player, 2400, 3);
+            refreshBuff(player, MobEffects.DAMAGE_RESISTANCE, 6000, 0);
+            refreshBuff(player, MobEffects.FIRE_RESISTANCE, 6000, 0);
+        }
+    }
+
+    private static void refreshBuff(ServerPlayer player, Holder<MobEffect> effect, int duration, int amplifier) {
+        MobEffectInstance current = player.getEffect(effect);
+        if (current == null || current.getAmplifier() < amplifier || current.getDuration() < duration - 10) {
+            player.addEffect(new MobEffectInstance(effect, duration, amplifier, false, true, true));
+        }
+    }
+
+    private static void refreshAbsorption(ServerPlayer player, int duration, int amplifier) {
+        MobEffectInstance current = player.getEffect(MobEffects.ABSORPTION);
+        float expectedAbsorption = (amplifier + 1) * 4.0f;
+        if (current == null || current.getAmplifier() < amplifier || current.getDuration() < duration - 10) {
+            player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, duration, amplifier, false, true, true));
+            if (player.getAbsorptionAmount() < expectedAbsorption) {
+                player.setAbsorptionAmount(expectedAbsorption);
+            }
+        }
+    }
+
+    private static void handleEnderPearlContact(ServerLevel level, BlockPos pos, BlockState state, ServerPlayer player) {
+        long now = level.getGameTime();
+        UUID uuid = player.getUUID();
+        Long prevContact = ENDER_LAST_CONTACT_TICK.put(uuid, now);
+        Long cooldownUntil = ENDER_WARP_COOLDOWN_UNTIL.get(uuid);
+
+        // Only pop open the warp screen on fresh entry (not while remaining inside after closing ESC,
+        // and not immediately after arriving from a warp).
+        if (cooldownUntil != null && now < cooldownUntil) {
+            return;
+        }
+        if (prevContact != null && now - prevContact <= 12L) {
+            return;
+        }
+
+        BlockPos sourcePos = findNearbyEnderPearlSource(level, pos, state);
+        if (sourcePos == null) {
+            return;
+        }
+
+        EssenceWaypointData data = EssenceWaypointData.get(level.getServer());
+        EssenceWaypointData.WaypointEntry current = data.ensureWaypoint(level, sourcePos);
+        List<EssenceWaypointData.WaypointEntry> allWaypoints = data.getValidWaypoints(level.getServer());
+
+        PacketDistributor.sendToPlayer(player, new OpenEnderWarpScreenPayload(
+                current.id(),
+                current.dimension(),
+                current.pos(),
+                ModConfigs.enderPearlTeleportXpLevels,
+                ModConfigs.enderPearlCrossDimension,
+                allWaypoints
+        ));
+    }
+
+    @Nullable
+    private static BlockPos findNearbyEnderPearlSource(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.hasProperty(LEVEL) && state.getValue(LEVEL) == 0) {
+            return pos;
+        }
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (int dx = -7; dx <= 7; dx++) {
+            for (int dy = -2; dy <= 4; dy++) {
+                for (int dz = -7; dz <= 7; dz++) {
+                    BlockPos candidate = pos.offset(dx, dy, dz);
+                    if (EssenceWaypointData.isValidEnderPearlSource(level, candidate)) {
+                        double d = candidate.distSqr(pos);
+                        if (d < bestDist) {
+                            bestDist = d;
+                            best = candidate;
+                        }
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    public static void markEnderWarpCooldown(UUID playerId, long targetLevelGameTime) {
+        ENDER_LAST_CONTACT_TICK.put(playerId, targetLevelGameTime);
+        ENDER_WARP_COOLDOWN_UNTIL.put(playerId, targetLevelGameTime + 40L);
     }
 
     private static void handlePlayerContact(Level level, ServerPlayer player) {
@@ -562,9 +738,13 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
 
     public static void clearEntityTracker(UUID uuid) {
         LAST_EFFECT_TICK.remove(uuid);
+        ENDER_LAST_CONTACT_TICK.remove(uuid);
+        ENDER_WARP_COOLDOWN_UNTIL.remove(uuid);
     }
 
     public static void clearAllTrackers() {
         LAST_EFFECT_TICK.clear();
+        ENDER_LAST_CONTACT_TICK.clear();
+        ENDER_WARP_COOLDOWN_UNTIL.clear();
     }
 }

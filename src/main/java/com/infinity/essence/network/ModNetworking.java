@@ -17,5 +17,15 @@ public class ModNetworking {
                 FusedBucketActionPayload.STREAM_CODEC,
                 FusedBucketActionPayload::handleOnServer
         );
+        registrar.playToClient(
+                OpenEnderWarpScreenPayload.TYPE,
+                OpenEnderWarpScreenPayload.STREAM_CODEC,
+                OpenEnderWarpScreenPayload::handleOnClient
+        );
+        registrar.playToServer(
+                EnderWarpActionPayload.TYPE,
+                EnderWarpActionPayload.STREAM_CODEC,
+                EnderWarpActionPayload::handleOnServer
+        );
     }
 }

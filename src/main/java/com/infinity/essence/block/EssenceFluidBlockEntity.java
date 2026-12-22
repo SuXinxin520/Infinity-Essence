@@ -2,6 +2,7 @@ package com.infinity.essence.block;
 
 import com.infinity.essence.InfinityEssenceMod;
 import com.infinity.essence.config.ModConfigs;
+import com.infinity.essence.data.EssenceWaypointData;
 import com.infinity.essence.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -14,6 +15,9 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BonemealableBlock;
@@ -23,6 +27,8 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -34,6 +40,11 @@ public class EssenceFluidBlockEntity extends BlockEntity {
 
     public static final ResourceLocation BONE_MEAL_ID = ResourceLocation.withDefaultNamespace("bone_meal");
     public static final ResourceLocation CLOCK_ID = ResourceLocation.withDefaultNamespace("clock");
+    public static final ResourceLocation MILK_BUCKET_ID = ResourceLocation.withDefaultNamespace("milk_bucket");
+    public static final ResourceLocation LODESTONE_ID = ResourceLocation.withDefaultNamespace("lodestone");
+    public static final ResourceLocation ENDER_PEARL_ID = ResourceLocation.withDefaultNamespace("ender_pearl");
+    public static final ResourceLocation GOLDEN_APPLE_ID = ResourceLocation.withDefaultNamespace("golden_apple");
+    public static final ResourceLocation ENCHANTED_GOLDEN_APPLE_ID = ResourceLocation.withDefaultNamespace("enchanted_golden_apple");
 
     private static final String TAG_BOUND_BLOCK = "BoundBlock";
     private static final String TAG_BOUND_ITEM = "BoundItem";
@@ -53,7 +64,12 @@ public class EssenceFluidBlockEntity extends BlockEntity {
     public enum SpecialType {
         NONE,
         BONE_MEAL,
-        CLOCK
+        CLOCK,
+        MILK_BUCKET,
+        LODESTONE,
+        ENDER_PEARL,
+        GOLDEN_APPLE,
+        ENCHANTED_GOLDEN_APPLE
     }
 
     @Nullable
@@ -87,6 +103,10 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         return boundItemId;
     }
 
+    public SpecialType getSpecialType() {
+        return specialType;
+    }
+
     public boolean isBoneMealEssence() {
         return specialType == SpecialType.BONE_MEAL;
     }
@@ -95,11 +115,25 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         return specialType == SpecialType.CLOCK;
     }
 
+    public boolean isEnderPearlEssence() {
+        return specialType == SpecialType.ENDER_PEARL;
+    }
+
     private void updateSpecialType() {
-        if (boundBlockId == null && BONE_MEAL_ID.equals(boundItemId)) {
+        if (LODESTONE_ID.equals(boundBlockId)) {
+            this.specialType = SpecialType.LODESTONE;
+        } else if (boundBlockId == null && BONE_MEAL_ID.equals(boundItemId)) {
             this.specialType = SpecialType.BONE_MEAL;
         } else if (boundBlockId == null && CLOCK_ID.equals(boundItemId)) {
             this.specialType = SpecialType.CLOCK;
+        } else if (boundBlockId == null && MILK_BUCKET_ID.equals(boundItemId)) {
+            this.specialType = SpecialType.MILK_BUCKET;
+        } else if (boundBlockId == null && ENDER_PEARL_ID.equals(boundItemId)) {
+            this.specialType = SpecialType.ENDER_PEARL;
+        } else if (boundBlockId == null && GOLDEN_APPLE_ID.equals(boundItemId)) {
+            this.specialType = SpecialType.GOLDEN_APPLE;
+        } else if (boundBlockId == null && ENCHANTED_GOLDEN_APPLE_ID.equals(boundItemId)) {
+            this.specialType = SpecialType.ENCHANTED_GOLDEN_APPLE;
         } else {
             this.specialType = SpecialType.NONE;
         }
@@ -134,8 +168,13 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         this.boundExtraNbt = (allowNbt && extraNbt != null) ? extraNbt.copy() : null;
         updateSpecialType();
         setChanged();
-        if (level != null && !level.isClientSide) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        if (level instanceof ServerLevel sl) {
+            BlockState state = getBlockState();
+            if (this.specialType == SpecialType.ENDER_PEARL
+                    && state.hasProperty(LiquidBlock.LEVEL) && state.getValue(LiquidBlock.LEVEL) == 0) {
+                EssenceWaypointData.get(sl.getServer()).ensureWaypoint(sl, worldPosition);
+            }
+            level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
     }
 
@@ -145,8 +184,13 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         this.boundExtraNbt = null;
         updateSpecialType();
         setChanged();
-        if (level != null && !level.isClientSide) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        if (level instanceof ServerLevel sl) {
+            BlockState state = getBlockState();
+            if (this.specialType == SpecialType.ENDER_PEARL
+                    && state.hasProperty(LiquidBlock.LEVEL) && state.getValue(LiquidBlock.LEVEL) == 0) {
+                EssenceWaypointData.get(sl.getServer()).ensureWaypoint(sl, worldPosition);
+            }
+            level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
     }
 
@@ -173,6 +217,49 @@ public class EssenceFluidBlockEntity extends BlockEntity {
             if (ModConfigs.enableClockEssenceEffect) {
                 be.tickClockAura(serverLevel, pos);
             }
+        } else if (be.specialType == SpecialType.LODESTONE) {
+            if (ModConfigs.enableLodestoneEssenceEffect) {
+                be.tickLodestoneAura(serverLevel, pos);
+            }
+        }
+    }
+
+    /**
+     * Lodestone Essence Source:
+     * Smoothly pulls dropped items and XP orbs within a (2r+1)^3 cube (default 9x9x9) toward the source center.
+     */
+    private void tickLodestoneAura(ServerLevel level, BlockPos sourcePos) {
+        int radius = ModConfigs.lodestoneRadius;
+        double pullSpeed = ModConfigs.lodestonePullSpeed;
+        if (radius <= 0 || pullSpeed <= 0.0) {
+            return;
+        }
+
+        Vec3 target = new Vec3(sourcePos.getX() + 0.5, sourcePos.getY() + 0.85, sourcePos.getZ() + 0.5);
+        AABB box = new AABB(sourcePos).inflate(radius + 0.5);
+        List<Entity> attractables = level.getEntities((Entity) null, box,
+                e -> e.isAlive() && (e instanceof ItemEntity || e instanceof ExperienceOrb));
+
+        for (Entity entity : attractables) {
+            Vec3 delta = target.subtract(entity.position());
+            double dist = delta.length();
+            if (dist < 0.35 || dist > radius + 1.5) {
+                continue;
+            }
+            Vec3 desired = delta.normalize().scale(Math.min(pullSpeed, dist * 0.35));
+            Vec3 current = entity.getDeltaMovement();
+            entity.setDeltaMovement(
+                    current.x * 0.65 + desired.x * 0.55,
+                    current.y * 0.65 + desired.y * 0.55 + 0.02,
+                    current.z * 0.65 + desired.z * 0.55
+            );
+            entity.hasImpulse = true;
+        }
+
+        if (Math.floorMod(level.getGameTime() + sourcePos.asLong(), 14) == 0) {
+            level.sendParticles(ParticleTypes.REVERSE_PORTAL,
+                    sourcePos.getX() + 0.5, sourcePos.getY() + 0.95, sourcePos.getZ() + 0.5,
+                    2, 0.35, 0.15, 0.35, 0.02);
         }
     }
 
