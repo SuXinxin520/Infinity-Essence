@@ -34,6 +34,7 @@ public record FusedBucketActionPayload(
     public static final int ACTION_SCROLL = 0;
     public static final int ACTION_SELECT = 1;
     public static final int ACTION_SORT = 2;
+    public static final int ACTION_TOGGLE_FAVORITE = 3;
 
     private static final ResourceLocation EMPTY_ID = ResourceLocation.withDefaultNamespace("air");
 
@@ -60,6 +61,10 @@ public record FusedBucketActionPayload(
 
     public static FusedBucketActionPayload setSortMode(boolean mainHand, EssenceCatalog.SortMode mode) {
         return new FusedBucketActionPayload(mainHand, ACTION_SORT, 0, false, EMPTY_ID, mode.name());
+    }
+
+    public static FusedBucketActionPayload toggleFavorite(boolean mainHand, ResourceLocation canonicalItemId) {
+        return new FusedBucketActionPayload(mainHand, ACTION_TOGGLE_FAVORITE, 0, false, canonicalItemId, "");
     }
 
     @Override
@@ -97,6 +102,10 @@ public record FusedBucketActionPayload(
                         mode = EssenceCatalog.SortMode.CREATIVE_TAB;
                     }
                     FusedEssenceBucketItem.setSortMode(stack, mode);
+                    player.getInventory().setChanged();
+                }
+                case ACTION_TOGGLE_FAVORITE -> {
+                    FusedEssenceBucketItem.toggleFavorite(stack, payload.targetId());
                     player.getInventory().setChanged();
                 }
                 default -> {}

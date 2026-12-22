@@ -7,6 +7,7 @@ import com.infinity.essence.registry.ModCreativeTabs;
 import com.infinity.essence.registry.ModItems;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.flag.FeatureFlags;
@@ -95,9 +96,17 @@ public final class EssenceCatalog {
             ResourceLocation.withDefaultNamespace("infested_deepslate")
     );
 
+    public record CreativeCategory(
+            ResourceLocation id,
+            Component title,
+            ItemStack icon,
+            Set<Item> items
+    ) {}
+
     private static volatile Map<Item, Integer> creativeOrderCache = null;
     private static volatile List<EssenceEntry> survivalCatalogCache = null;
     private static volatile List<EssenceEntry> creativeCatalogCache = null;
+    private static volatile List<CreativeCategory> creativeCategoriesCache = null;
 
     private EssenceCatalog() {}
 
@@ -105,6 +114,7 @@ public final class EssenceCatalog {
         creativeOrderCache = null;
         survivalCatalogCache = null;
         creativeCatalogCache = null;
+        creativeCategoriesCache = null;
     }
 
     public static boolean isOwnModItem(Item item) {
@@ -117,7 +127,8 @@ public final class EssenceCatalog {
     }
 
     private static synchronized void ensureBuilt(@Nullable HolderLookup.Provider registries) {
-        if (creativeOrderCache != null && survivalCatalogCache != null && creativeCatalogCache != null) {
+        if (creativeOrderCache != null && survivalCatalogCache != null
+                && creativeCatalogCache != null && creativeCategoriesCache != null) {
             return;
         }
 
@@ -134,6 +145,7 @@ public final class EssenceCatalog {
         Map<Item, Integer> orderMap = new HashMap<>();
         LinkedHashSet<Item> survivalItems = new LinkedHashSet<>();
         LinkedHashSet<Item> creativeItems = new LinkedHashSet<>();
+        List<CreativeCategory> categories = new ArrayList<>();
 
         int orderCounter = 0;
         CreativeModeTab ownTab = ModCreativeTabs.ESSENCE_TAB.isBound() ? ModCreativeTabs.ESSENCE_TAB.get() : null;
@@ -151,10 +163,18 @@ public final class EssenceCatalog {
             boolean isOpTab = tabKey != null && tabKey.equals(CreativeModeTabs.OP_BLOCKS);
             boolean isSpawnEggTab = tabKey != null && tabKey.equals(CreativeModeTabs.SPAWN_EGGS);
 
+            Set<Item> tabItemSet = new HashSet<>();
+            ItemStack fallbackIcon = ItemStack.EMPTY;
+
             for (ItemStack stack : tab.getDisplayItems()) {
                 if (stack.isEmpty()) continue;
                 Item item = stack.getItem();
                 if (item == Items.AIR) continue;
+
+                tabItemSet.add(item);
+                if (fallbackIcon.isEmpty()) {
+                    fallbackIcon = stack.copyWithCount(1);
+                }
 
                 if (!orderMap.containsKey(item)) {
                     orderMap.put(item, orderCounter++);
@@ -169,6 +189,18 @@ public final class EssenceCatalog {
                 if (!isOpTab && !isSpawnEggTab && isSurvivalObtainable(item)) {
                     survivalItems.add(item);
                 }
+            }
+
+            if (!tabItemSet.isEmpty() && tabKey != null) {
+                ItemStack icon = ItemStack.EMPTY;
+                try {
+                    icon = tab.getIconItem().copy();
+                } catch (Throwable ignored) {
+                }
+                if (icon.isEmpty()) {
+                    icon = fallbackIcon;
+                }
+                categories.add(new CreativeCategory(tabKey.location(), tab.getDisplayName(), icon, Set.copyOf(tabItemSet)));
             }
         }
 
@@ -224,6 +256,7 @@ public final class EssenceCatalog {
         creativeOrderCache = orderMap;
         survivalCatalogCache = List.copyOf(survivalList);
         creativeCatalogCache = List.copyOf(creativeList);
+        creativeCategoriesCache = List.copyOf(categories);
     }
 
     private static boolean isSurvivalObtainable(Item item) {
@@ -251,6 +284,34 @@ public final class EssenceCatalog {
     public static List<EssenceEntry> getCreativeCatalog(@Nullable HolderLookup.Provider registries) {
         ensureBuilt(registries);
         return creativeCatalogCache;
+    }
+
+    /**
+     * Returns only the Creative Mode Tabs that contain at least one item from {@code entries}.
+     */
+    public static List<CreativeCategory> getCategoriesForEntries(List<EssenceEntry> entries,
+                                                                 @Nullable HolderLookup.Provider registries) {
+        ensureBuilt(registries);
+        if (entries.isEmpty() || creativeCategoriesCache.isEmpty()) {
+            return List.of();
+        }
+        Set<Item> presentItems = new HashSet<>(entries.size());
+        for (EssenceEntry entry : entries) {
+            Item item = entry.resolveItem();
+            if (item != Items.AIR) {
+                presentItems.add(item);
+            }
+        }
+        List<CreativeCategory> matched = new ArrayList<>();
+        for (CreativeCategory cat : creativeCategoriesCache) {
+            for (Item item : presentItems) {
+                if (cat.items().contains(item)) {
+                    matched.add(cat);
+                    break;
+                }
+            }
+        }
+        return matched;
     }
 
     public static int getCreativeOrderIndex(EssenceEntry entry, @Nullable HolderLookup.Provider registries) {

@@ -33,11 +33,13 @@ import java.util.UUID;
 public record EnderWarpActionPayload(
         byte action,
         UUID targetId,
-        String newName
+        String newName,
+        int delta
 ) implements CustomPacketPayload {
 
     public static final byte ACTION_TELEPORT = 0;
     public static final byte ACTION_RENAME = 1;
+    public static final byte ACTION_MOVE = 2;
 
     public static final Type<EnderWarpActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(InfinityEssenceMod.MODID, "ender_warp_action"));
@@ -46,24 +48,30 @@ public record EnderWarpActionPayload(
             StreamCodec.of(EnderWarpActionPayload::encode, EnderWarpActionPayload::decode);
 
     public static EnderWarpActionPayload teleport(UUID targetId) {
-        return new EnderWarpActionPayload(ACTION_TELEPORT, targetId, "");
+        return new EnderWarpActionPayload(ACTION_TELEPORT, targetId, "", 0);
     }
 
     public static EnderWarpActionPayload rename(UUID targetId, String newName) {
-        return new EnderWarpActionPayload(ACTION_RENAME, targetId, newName == null ? "" : newName);
+        return new EnderWarpActionPayload(ACTION_RENAME, targetId, newName == null ? "" : newName, 0);
+    }
+
+    public static EnderWarpActionPayload move(UUID targetId, int delta) {
+        return new EnderWarpActionPayload(ACTION_MOVE, targetId, "", delta);
     }
 
     private static void encode(RegistryFriendlyByteBuf buf, EnderWarpActionPayload payload) {
         buf.writeByte(payload.action);
         UUIDUtil.STREAM_CODEC.encode(buf, payload.targetId);
         buf.writeUtf(payload.newName, 64);
+        buf.writeVarInt(payload.delta);
     }
 
     private static EnderWarpActionPayload decode(RegistryFriendlyByteBuf buf) {
         byte action = buf.readByte();
         UUID targetId = UUIDUtil.STREAM_CODEC.decode(buf);
         String newName = buf.readUtf(64);
-        return new EnderWarpActionPayload(action, targetId, newName);
+        int delta = buf.readVarInt();
+        return new EnderWarpActionPayload(action, targetId, newName, delta);
     }
 
     @Override
@@ -89,6 +97,11 @@ public record EnderWarpActionPayload(
                                     .withStyle(ChatFormatting.AQUA),
                             true);
                 }
+                return;
+            }
+
+            if (payload.action == ACTION_MOVE) {
+                data.move(payload.targetId, payload.delta);
                 return;
             }
 

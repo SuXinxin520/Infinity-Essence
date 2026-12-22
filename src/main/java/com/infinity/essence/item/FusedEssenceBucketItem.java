@@ -40,6 +40,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -116,6 +117,26 @@ public class FusedEssenceBucketItem extends BucketItem {
         List<ResourceLocation> updated = new ArrayList<>(existing != null ? existing : List.of());
         updated.add(canonical);
         stack.set(ModDataComponents.FUSED_POURED_IDS.get(), List.copyOf(updated));
+    }
+
+    public static Set<ResourceLocation> getFavoriteIds(ItemStack stack) {
+        List<ResourceLocation> list = stack.get(ModDataComponents.FUSED_FAVORITE_IDS.get());
+        return list == null || list.isEmpty() ? Set.of() : new LinkedHashSet<>(list);
+    }
+
+    public static boolean toggleFavorite(ItemStack stack, ResourceLocation canonicalItemId) {
+        List<ResourceLocation> existing = stack.get(ModDataComponents.FUSED_FAVORITE_IDS.get());
+        List<ResourceLocation> updated = new ArrayList<>(existing != null ? existing : List.of());
+        boolean nowFavorite;
+        if (updated.contains(canonicalItemId)) {
+            updated.remove(canonicalItemId);
+            nowFavorite = false;
+        } else {
+            updated.add(canonicalItemId);
+            nowFavorite = true;
+        }
+        stack.set(ModDataComponents.FUSED_FAVORITE_IDS.get(), List.copyOf(updated));
+        return nowFavorite;
     }
 
     public static SortMode getSortMode(ItemStack stack) {

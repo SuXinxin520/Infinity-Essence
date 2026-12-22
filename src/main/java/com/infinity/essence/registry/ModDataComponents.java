@@ -61,6 +61,11 @@ public class ModDataComponents {
                     .persistent(ResourceLocation.CODEC.listOf())
                     .networkSynchronized(ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs.list())));
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<ResourceLocation>>> FUSED_FAVORITE_IDS =
+            DATA_COMPONENTS.registerComponentType("fused_favorite_ids", builder -> builder
+                    .persistent(ResourceLocation.CODEC.listOf())
+                    .networkSynchronized(ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs.list())));
+
     public static void register(IEventBus eventBus) {
         DATA_COMPONENTS.register(eventBus);
     }

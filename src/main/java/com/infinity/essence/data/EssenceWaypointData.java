@@ -115,6 +115,39 @@ public class EssenceWaypointData extends SavedData {
     }
 
     /**
+     * Moves a waypoint up (delta < 0) or down (delta > 0) in the persisted list order.
+     */
+    public boolean move(UUID id, int delta) {
+        if (delta == 0 || !waypoints.containsKey(id) || waypoints.size() <= 1) {
+            return false;
+        }
+        List<Map.Entry<UUID, WaypointEntry>> ordered = new ArrayList<>(waypoints.entrySet());
+        int idx = -1;
+        for (int i = 0; i < ordered.size(); i++) {
+            if (ordered.get(i).getKey().equals(id)) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx < 0) {
+            return false;
+        }
+        int step = Integer.compare(delta, 0);
+        int targetIdx = Math.max(0, Math.min(ordered.size() - 1, idx + step));
+        if (targetIdx == idx) {
+            return false;
+        }
+        Map.Entry<UUID, WaypointEntry> moved = ordered.remove(idx);
+        ordered.add(targetIdx, moved);
+        waypoints.clear();
+        for (Map.Entry<UUID, WaypointEntry> e : ordered) {
+            waypoints.put(e.getKey(), e.getValue());
+        }
+        setDirty();
+        return true;
+    }
+
+    /**
      * Returns all valid waypoints, pruning any in currently-loaded chunks whose source block is gone.
      */
     public List<WaypointEntry> getValidWaypoints(MinecraftServer server) {
