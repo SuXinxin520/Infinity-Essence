@@ -227,6 +227,8 @@ public class ModConfigs {
     private static final ForgeConfigSpec.BooleanValue ENABLE_ENCHANTED_GOLDEN_APPLE_ESSENCE_EFFECT;
     private static final ForgeConfigSpec.BooleanValue ENABLE_ENCHANTED_BOOK_ESSENCE_EFFECT;
     private static final ForgeConfigSpec.BooleanValue ENABLE_ENCHANTED_BOOK_BUCKET_UPGRADE;
+    private static final ForgeConfigSpec.BooleanValue ALLOW_EXCEED_MAX_ENCHANTMENT_LEVEL;
+    private static final ForgeConfigSpec.IntValue ENCHANTED_BOOK_UPGRADE_MAX_LEVEL;
 
     private static final ResourceLocation ENCHANTED_BOOK_ID = new ResourceLocation("minecraft", "enchanted_book");
 
@@ -767,9 +769,19 @@ public class ModConfigs {
                 .define("enableEnchantedBookEssenceEffect", true);
 
         ENABLE_ENCHANTED_BOOK_BUCKET_UPGRADE = BUILDER
-                .comment("启用「附魔书-原液桶」升级合成（默认 true）：两个同类型同等级的附魔书原液桶在工作台或铁砧合成时，升级为更高一级附魔的原液桶（不超过附魔上限等级）")
+                .comment("启用「附魔书-原液桶」升级合成（默认 true）：两个同类型同等级的附魔书原液桶在工作台或铁砧合成时，升级为更高一级附魔的原液桶")
                 .translation("infinity_essence.configuration.enableEnchantedBookBucketUpgrade")
                 .define("enableEnchantedBookBucketUpgrade", true);
+
+        ALLOW_EXCEED_MAX_ENCHANTMENT_LEVEL = BUILDER
+                .comment("允许突破原版附魔上限（默认 false）：关闭时严格遵循各附魔自身的原版生存上限；开启后多级附魔可升级至下方自定义最高等级（单级附魔如经验修补仍保持 1 级）")
+                .translation("infinity_essence.configuration.allowExceedMaxEnchantmentLevel")
+                .define("allowExceedMaxEnchantmentLevel", false);
+
+        ENCHANTED_BOOK_UPGRADE_MAX_LEVEL = BUILDER
+                .comment("突破原版附魔上限后的自定义最高等级（仅当 allowExceedMaxEnchantmentLevel = true 时生效，范围 1~255，默认 10）")
+                .translation("infinity_essence.configuration.enchantedBookUpgradeMaxLevel")
+                .defineInRange("enchantedBookUpgradeMaxLevel", 10, 1, 255);
 
         BUILDER.pop();
 
@@ -973,6 +985,8 @@ public class ModConfigs {
     public static boolean enableEnchantedGoldenAppleEssenceEffect = true;
     public static boolean enableEnchantedBookEssenceEffect = true;
     public static boolean enableEnchantedBookBucketUpgrade = true;
+    public static boolean allowExceedMaxEnchantmentLevel = false;
+    public static int enchantedBookUpgradeMaxLevel = 10;
 
     public static void setClientVisualRefreshCallback(Runnable callback) {
         clientVisualRefreshCallback = callback;
@@ -1095,6 +1109,8 @@ public class ModConfigs {
         enableEnchantedGoldenAppleEssenceEffect = ENABLE_ENCHANTED_GOLDEN_APPLE_ESSENCE_EFFECT.get();
         enableEnchantedBookEssenceEffect = ENABLE_ENCHANTED_BOOK_ESSENCE_EFFECT.get();
         enableEnchantedBookBucketUpgrade = ENABLE_ENCHANTED_BOOK_BUCKET_UPGRADE.get();
+        allowExceedMaxEnchantmentLevel = ALLOW_EXCEED_MAX_ENCHANTMENT_LEVEL.get();
+        enchantedBookUpgradeMaxLevel = Math.max(1, Math.min(255, ENCHANTED_BOOK_UPGRADE_MAX_LEVEL.get()));
 
         EssenceCatalog.invalidateCache();
 
