@@ -6,9 +6,7 @@ import com.infinity.essence.item.FusedEssenceBucketItem;
 import com.infinity.essence.registry.ModItems;
 import com.infinity.essence.registry.ModRecipeSerializers;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
@@ -20,9 +18,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Survival Ultimate Fused Essence Bucket recipe:
- * 8 Fused Essence Buckets (each containing >= ultimateMinEntriesPerBucket distinct items, default 2)
- * + 1 Nether Star, with ZERO duplicate items across all 8 Fused Buckets!
+ * Shaped 3x3 Survival Ultimate Fused Essence Bucket recipe:
+ * - Center slot (1, 1): configurable catalyst item/tag (default minecraft:nether_star).
+ * - Surrounding 8 slots: 8 normal Fused Essence Buckets, each containing >= ultimateMinEntriesPerBucket
+ *   distinct non-blacklisted entries (default 9), with ZERO duplicates across all 8 buckets!
  */
 public class UltimateEssenceRecipe extends CustomRecipe {
 
@@ -32,37 +31,55 @@ public class UltimateEssenceRecipe extends CustomRecipe {
 
     @Override
     public boolean matches(CraftingInput input, Level level) {
-        int netherStars = 0;
-        int fusedBuckets = 0;
+        if (input.width() != 3 || input.height() != 3) {
+            return false;
+        }
+
         int minPerBucket = Math.max(2, ModConfigs.ultimateMinEntriesPerBucket);
-        Set<ResourceLocation> seenCanonicalIds = new HashSet<>();
+        Set<String> seenKeys = new HashSet<>();
 
-        for (int i = 0; i < input.size(); i++) {
-            ItemStack stack = input.getItem(i);
-            if (stack.isEmpty()) continue;
-
-            if (stack.is(Items.NETHER_STAR)) {
-                netherStars++;
-                if (netherStars > 1) return false;
-            } else if (stack.getItem() instanceof FusedEssenceBucketItem fused
-                    && fused.getTier() == FusedEssenceBucketItem.Tier.FUSED) {
-                List<EssenceEntry> entries = FusedEssenceBucketItem.getRawStoredEntries(stack);
-                if (entries.size() < minPerBucket) {
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 3; col++) {
+                ItemStack stack = input.getItem(col, row);
+                if (stack.isEmpty()) {
                     return false;
                 }
-                for (EssenceEntry entry : entries) {
-                    // Strictly forbid ANY duplicate item across the 8 Fused Buckets!
-                    if (!seenCanonicalIds.add(entry.canonicalItemId())) {
+
+                if (row == 1 && col == 1) {
+                    if (!ModConfigs.matchesUltimateCenterItem(stack)) {
                         return false;
                     }
+                    continue;
                 }
-                fusedBuckets++;
-            } else {
-                return false;
+
+                if (!(stack.getItem() instanceof FusedEssenceBucketItem fused)
+                        || fused.getTier() != FusedEssenceBucketItem.Tier.FUSED) {
+                    return false;
+                }
+
+                List<EssenceEntry> entries = FusedEssenceBucketItem.getRawStoredEntries(stack);
+                int validInBucket = 0;
+                for (EssenceEntry entry : entries) {
+                    if (isBlacklisted(entry)) {
+                        continue;
+                    }
+                    if (!seenKeys.add(entry.dedupKey())) {
+                        return false;
+                    }
+                    validInBucket++;
+                }
+                if (validInBucket < minPerBucket) {
+                    return false;
+                }
             }
         }
 
-        return netherStars == 1 && fusedBuckets == 8;
+        return true;
+    }
+
+    private static boolean isBlacklisted(EssenceEntry entry) {
+        return ModConfigs.enableBlacklist
+                && (ModConfigs.isBlacklisted(entry.id()) || ModConfigs.isBlacklisted(entry.canonicalItemId()));
     }
 
     @Override

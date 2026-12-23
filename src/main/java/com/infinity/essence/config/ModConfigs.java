@@ -3,7 +3,14 @@ package com.infinity.essence.config;
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.infinity.essence.InfinityEssenceMod;
 import com.infinity.essence.data.EssenceCatalog;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.config.IConfigSpec;
@@ -182,6 +189,7 @@ public class ModConfigs {
     // ==================== 6. 融合原液桶设置 ====================
     private static final ModConfigSpec.EnumValue<FusedPourMode> FUSED_POUR_MODE;
     private static final ModConfigSpec.IntValue ULTIMATE_MIN_ENTRIES_PER_BUCKET;
+    private static final ModConfigSpec.ConfigValue<String> ULTIMATE_CENTER_ITEM;
 
     // ==================== 7. 视觉与配色主题设置 ====================
     private static final ModConfigSpec.EnumValue<ColorTheme> COLOR_THEME;
@@ -629,9 +637,14 @@ public class ModConfigs {
                 .defineEnum("fusedPourMode", FusedPourMode.EMPTY_VESSEL);
 
         ULTIMATE_MIN_ENTRIES_PER_BUCKET = BUILDER
-                .comment("合成「终极融合原液桶」时，8 个融合原液桶中每个桶至少需要融合的物品种类数（默认 2，且 8 个桶内物品不能重复）")
+                .comment("合成「终极融合原液桶」时，四周 8 个融合原液桶中每个桶至少需要融合的物品种类数（默认 9，范围 2~1024，且 8 个桶内所有物品不能重复）")
                 .translation("infinity_essence.configuration.ultimateMinEntriesPerBucket")
-                .defineInRange("ultimateMinEntriesPerBucket", 2, 2, 64);
+                .defineInRange("ultimateMinEntriesPerBucket", 9, 2, 1024);
+
+        ULTIMATE_CENTER_ITEM = BUILDER
+                .comment("合成「终极融合原液桶」时工作台正中心所需的催化物品 ID（默认 \"minecraft:nether_star\"，支持任意模组物品 ID 或以 # 开头的物品标签如 \"#c:nether_stars\"）")
+                .translation("infinity_essence.configuration.ultimateCenterItem")
+                .define("ultimateCenterItem", "minecraft:nether_star", obj -> obj instanceof String s && isValidItemOrTagSpec(s));
 
         BUILDER.pop();
 
@@ -951,7 +964,12 @@ public class ModConfigs {
     public static int hostileDropMultiplier = 2;
 
     public static FusedPourMode fusedPourMode = FusedPourMode.EMPTY_VESSEL;
-    public static int ultimateMinEntriesPerBucket = 2;
+    public static int ultimateMinEntriesPerBucket = 9;
+    public static String ultimateCenterItemSpec = "minecraft:nether_star";
+    @Nullable
+    public static ResourceLocation ultimateCenterItemId = ResourceLocation.withDefaultNamespace("nether_star");
+    @Nullable
+    public static TagKey<Item> ultimateCenterItemTag = null;
 
     public static ColorTheme colorTheme = ColorTheme.SHIMMER;
 
@@ -1076,7 +1094,8 @@ public class ModConfigs {
         hostileDropMultiplier = Math.max(0, Math.min(256, HOSTILE_DROP_MULTIPLIER.get()));
 
         fusedPourMode = FUSED_POUR_MODE.get();
-        ultimateMinEntriesPerBucket = Math.max(2, ULTIMATE_MIN_ENTRIES_PER_BUCKET.get());
+        ultimateMinEntriesPerBucket = Math.max(2, Math.min(1024, ULTIMATE_MIN_ENTRIES_PER_BUCKET.get()));
+        parseUltimateCenterItem(ULTIMATE_CENTER_ITEM.get());
 
         colorTheme = COLOR_THEME.get();
 
@@ -1226,6 +1245,69 @@ public class ModConfigs {
 
     public static boolean shouldPreserveBlockNbt(@Nullable ResourceLocation blockId) {
         return preserveBlockNbt || (blockId != null && preserveNbtWhitelist.contains(blockId));
+    }
+
+    private static boolean isValidItemOrTagSpec(String raw) {
+        if (raw == null) return false;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return false;
+        if (trimmed.startsWith("#")) {
+            return ResourceLocation.tryParse(trimmed.substring(1)) != null;
+        }
+        return ResourceLocation.tryParse(trimmed) != null;
+    }
+
+    private static void parseUltimateCenterItem(String raw) {
+        String trimmed = raw == null ? "" : raw.trim();
+        if (trimmed.startsWith("#")) {
+            ResourceLocation tagId = ResourceLocation.tryParse(trimmed.substring(1));
+            if (tagId != null) {
+                ultimateCenterItemSpec = "#" + tagId;
+                ultimateCenterItemId = null;
+                ultimateCenterItemTag = TagKey.create(Registries.ITEM, tagId);
+                return;
+            }
+        } else {
+            ResourceLocation itemId = ResourceLocation.tryParse(trimmed);
+            if (itemId != null) {
+                ultimateCenterItemSpec = itemId.toString();
+                ultimateCenterItemId = itemId;
+                ultimateCenterItemTag = null;
+                return;
+            }
+        }
+        ultimateCenterItemSpec = "minecraft:nether_star";
+        ultimateCenterItemId = ResourceLocation.withDefaultNamespace("nether_star");
+        ultimateCenterItemTag = null;
+    }
+
+    public static boolean matchesUltimateCenterItem(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (ultimateCenterItemTag != null) {
+            return stack.is(ultimateCenterItemTag);
+        }
+        if (ultimateCenterItemId != null) {
+            Item configured = BuiltInRegistries.ITEM.getOptional(ultimateCenterItemId).orElse(Items.AIR);
+            if (configured != Items.AIR) {
+                return stack.is(configured);
+            }
+        }
+        return stack.is(Items.NETHER_STAR);
+    }
+
+    public static Component getUltimateCenterItemDisplayName() {
+        if (ultimateCenterItemTag != null) {
+            return Component.literal("#" + ultimateCenterItemTag.location());
+        }
+        if (ultimateCenterItemId != null) {
+            Item configured = BuiltInRegistries.ITEM.getOptional(ultimateCenterItemId).orElse(Items.AIR);
+            if (configured != Items.AIR) {
+                return configured.getDescription();
+            }
+        }
+        return Items.NETHER_STAR.getDescription();
     }
 
     public static boolean shouldPreserveItemNbt(@Nullable ResourceLocation itemId) {
