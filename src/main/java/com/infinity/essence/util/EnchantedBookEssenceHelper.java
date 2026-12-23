@@ -20,6 +20,7 @@ import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -272,5 +273,150 @@ public final class EnchantedBookEssenceHelper {
         CompoundTag saved = upgradedBook.save(new CompoundTag());
         ItemStack outBucket = EssenceBucketItem.createBoundItemBucket(ENCHANTED_BOOK_ID, saved);
         return new UpgradeResult(outBucket, highestNewLevel);
+    }
+
+    /**
+     * Grindstone Essence disenchanting / splitting:
+     * - Multi-enchanted Book: splits every non-curse enchantment into individual single-enchantment books
+     *   (curses remain on the book; already single-enchantment books are untouched).
+     * - Enchanted Item / Gear: strips all non-curse enchantments into individual single-enchantment books,
+     *   preserves the original item (durability, custom name, trim, curses) and resets its anvil repair cost.
+     */
+    public static boolean tryGrindstoneDisenchant(ServerLevel level, BlockPos pos,
+                                                  ItemEntity itemEntity, boolean throttleByTick) {
+        if (!ModConfigs.enableGrindstoneEssenceEffect || !itemEntity.isAlive()) {
+            return false;
+        }
+        if (throttleByTick && itemEntity.tickCount % 5 != 0) {
+            return false;
+        }
+
+        ItemStack target = itemEntity.getItem();
+        if (target.isEmpty()) {
+            return false;
+        }
+
+        // Case 1: Enchanted Book -> split multi-enchantment books into single-enchantment books
+        if (target.is(Items.ENCHANTED_BOOK)) {
+            Map<Enchantment, Integer> stored = EnchantmentHelper.getEnchantments(target);
+            if (stored.size() < 2) {
+                return false;
+            }
+
+            List<Map.Entry<Enchantment, Integer>> nonCurses = new ArrayList<>();
+            Map<Enchantment, Integer> curses = new LinkedHashMap<>();
+
+            for (Map.Entry<Enchantment, Integer> entry : stored.entrySet()) {
+                if (entry.getKey().isCurse()) {
+                    curses.put(entry.getKey(), entry.getValue());
+                } else {
+                    nonCurses.add(entry);
+                }
+            }
+
+            if (nonCurses.isEmpty() || (curses.isEmpty() && nonCurses.size() < 2)) {
+                return false;
+            }
+
+            if (!curses.isEmpty()) {
+                ItemStack cursedRemainder = new ItemStack(Items.ENCHANTED_BOOK, 1);
+                for (Map.Entry<Enchantment, Integer> entry : curses.entrySet()) {
+                    EnchantedBookItem.addEnchantment(cursedRemainder, new EnchantmentInstance(entry.getKey(), entry.getValue()));
+                }
+                replaceOrSpawnRemainder(level, itemEntity, target, cursedRemainder);
+            } else {
+                if (target.getCount() <= 1) {
+                    itemEntity.discard();
+                } else {
+                    ItemStack remainder = target.copy();
+                    remainder.shrink(1);
+                    itemEntity.setItem(remainder);
+                }
+            }
+
+            spawnSplitEnchantedBooks(level, itemEntity.position(), nonCurses);
+            playGrindstoneEffects(level, itemEntity.position(), itemEntity.blockPosition());
+            return true;
+        }
+
+        // Case 2: Enchanted Gear / Tool / Weapon / Armor -> strip non-curse enchantments into individual books
+        Map<Enchantment, Integer> existing = EnchantmentHelper.getEnchantments(target);
+        if (existing.isEmpty()) {
+            return false;
+        }
+
+        List<Map.Entry<Enchantment, Integer>> nonCurses = new ArrayList<>();
+        Map<Enchantment, Integer> curses = new LinkedHashMap<>();
+
+        for (Map.Entry<Enchantment, Integer> entry : existing.entrySet()) {
+            if (entry.getKey().isCurse()) {
+                curses.put(entry.getKey(), entry.getValue());
+            } else {
+                nonCurses.add(entry);
+            }
+        }
+
+        if (nonCurses.isEmpty()) {
+            return false;
+        }
+
+        ItemStack disenchanted = target.copyWithCount(1);
+        EnchantmentHelper.setEnchantments(curses, disenchanted);
+        disenchanted.setRepairCost(0);
+        disenchanted.removeTagKey("RepairCost");
+
+        replaceOrSpawnRemainder(level, itemEntity, target, disenchanted);
+        spawnSplitEnchantedBooks(level, itemEntity.position(), nonCurses);
+        playGrindstoneEffects(level, itemEntity.position(), itemEntity.blockPosition());
+        return true;
+    }
+
+    private static void replaceOrSpawnRemainder(ServerLevel level, ItemEntity sourceEntity,
+                                                ItemStack originalStack, ItemStack singleResult) {
+        if (originalStack.getCount() <= 1) {
+            sourceEntity.setItem(singleResult);
+            Vec3 motion = sourceEntity.getDeltaMovement();
+            sourceEntity.setDeltaMovement(motion.x, Math.max(motion.y, 0.14), motion.z);
+            sourceEntity.hasImpulse = true;
+        } else {
+            ItemStack remainder = originalStack.copy();
+            remainder.shrink(1);
+            sourceEntity.setItem(remainder);
+
+            ItemEntity spawned = new ItemEntity(level, sourceEntity.getX(), sourceEntity.getY() + 0.12, sourceEntity.getZ(), singleResult);
+            spawned.setDeltaMovement(0.0, 0.16, 0.0);
+            spawned.setPickUpDelay(10);
+            level.addFreshEntity(spawned);
+        }
+    }
+
+    private static void spawnSplitEnchantedBooks(ServerLevel level, Vec3 origin,
+                                                 List<Map.Entry<Enchantment, Integer>> enchants) {
+        int total = enchants.size();
+        for (int i = 0; i < total; i++) {
+            Map.Entry<Enchantment, Integer> entry = enchants.get(i);
+            ItemStack book = new ItemStack(Items.ENCHANTED_BOOK, 1);
+            EnchantedBookItem.addEnchantment(book, new EnchantmentInstance(entry.getKey(), entry.getValue()));
+
+            double angle = (2.0 * Math.PI * i) / Math.max(1, total);
+            double spread = total > 1 ? 0.09 : 0.04;
+            ItemEntity spawned = new ItemEntity(level, origin.x, origin.y + 0.18, origin.z, book);
+            spawned.setDeltaMovement(Math.cos(angle) * spread, 0.20, Math.sin(angle) * spread);
+            spawned.setPickUpDelay(10);
+            level.addFreshEntity(spawned);
+        }
+    }
+
+    private static void playGrindstoneEffects(ServerLevel level, Vec3 pos, BlockPos blockPos) {
+        level.playSound(null, blockPos, SoundEvents.GRINDSTONE_USE,
+                SoundSource.BLOCKS, 0.8f, 1.05f + (level.random.nextFloat() - 0.5f) * 0.12f);
+        level.playSound(null, blockPos, SoundEvents.AMETHYST_BLOCK_CHIME,
+                SoundSource.BLOCKS, 0.55f, 1.3f);
+        level.sendParticles(ParticleTypes.ENCHANT,
+                pos.x, pos.y + 0.35, pos.z,
+                14, 0.32, 0.25, 0.32, 0.25);
+        level.sendParticles(ParticleTypes.CRIT,
+                pos.x, pos.y + 0.25, pos.z,
+                6, 0.25, 0.15, 0.25, 0.04);
     }
 }
