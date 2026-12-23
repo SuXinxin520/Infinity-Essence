@@ -252,6 +252,9 @@ public class EssenceBucketItem extends BucketItem {
                 int size = ModConfigs.lodestoneRadius * 2 + 1;
                 tooltip.add(Component.translatable("tooltip.infinity_essence.special.lodestone", size, size, size)
                         .withStyle(ChatFormatting.AQUA));
+            } else if (EssenceFluidBlockEntity.GRINDSTONE_ID.equals(boundBlockId) && ModConfigs.enableGrindstoneEssenceEffect) {
+                tooltip.add(Component.translatable("tooltip.infinity_essence.special.grindstone")
+                        .withStyle(ChatFormatting.GOLD));
             }
         } else if (boundItemId != null) {
             Item item = BuiltInRegistries.ITEM.getOptional(boundItemId).orElse(Items.AIR);

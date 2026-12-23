@@ -494,11 +494,16 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             }
         } else if (ModConfigs.enableHostileExecution && entity instanceof LivingEntity living && entity instanceof Enemy) {
             handleHostileContact(level, living);
-        } else if (ModConfigs.enableEnchantedBookEssenceEffect && entity instanceof ItemEntity itemEntity
-                && level instanceof ServerLevel serverLevel) {
-            if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be
-                    && be.getSpecialType() == EssenceFluidBlockEntity.SpecialType.ENCHANTED_BOOK) {
-                EnchantedBookEssenceHelper.tryEnchantDroppedItem(serverLevel, pos, be.getBoundExtraNbt(), itemEntity);
+        } else if (entity instanceof ItemEntity itemEntity && level instanceof ServerLevel serverLevel) {
+            if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
+                EssenceFluidBlockEntity.SpecialType specialType = be.getSpecialType();
+                if (specialType == EssenceFluidBlockEntity.SpecialType.ENCHANTED_BOOK
+                        && ModConfigs.enableEnchantedBookEssenceEffect) {
+                    EnchantedBookEssenceHelper.tryEnchantDroppedItem(serverLevel, pos, be.getBoundExtraNbt(), itemEntity);
+                } else if (specialType == EssenceFluidBlockEntity.SpecialType.GRINDSTONE
+                        && ModConfigs.enableGrindstoneEssenceEffect) {
+                    EnchantedBookEssenceHelper.tryGrindstoneDisenchant(serverLevel, pos, itemEntity, true);
+                }
             }
         }
     }

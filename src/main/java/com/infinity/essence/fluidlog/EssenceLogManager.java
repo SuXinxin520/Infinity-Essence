@@ -401,6 +401,18 @@ public final class EssenceLogManager {
                             }
                         }
                     }
+                    case GRINDSTONE -> {
+                        if (ModConfigs.enableGrindstoneEssenceEffect && Math.floorMod(now + pos.asLong(), 5) == 0) {
+                            List<ItemEntity> dropped = level.getEntitiesOfClass(
+                                    ItemEntity.class,
+                                    new AABB(pos).inflate(0.15),
+                                    ItemEntity::isAlive
+                            );
+                            for (ItemEntity itemEntity : dropped) {
+                                EnchantedBookEssenceHelper.tryGrindstoneDisenchant(level, pos, itemEntity, false);
+                            }
+                        }
+                    }
                     default -> {}
                 }
 

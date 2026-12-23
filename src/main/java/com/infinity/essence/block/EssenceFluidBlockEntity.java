@@ -43,6 +43,7 @@ public class EssenceFluidBlockEntity extends BlockEntity {
     public static final ResourceLocation CLOCK_ID = ResourceLocation.withDefaultNamespace("clock");
     public static final ResourceLocation MILK_BUCKET_ID = ResourceLocation.withDefaultNamespace("milk_bucket");
     public static final ResourceLocation LODESTONE_ID = ResourceLocation.withDefaultNamespace("lodestone");
+    public static final ResourceLocation GRINDSTONE_ID = ResourceLocation.withDefaultNamespace("grindstone");
     public static final ResourceLocation ENDER_PEARL_ID = ResourceLocation.withDefaultNamespace("ender_pearl");
     public static final ResourceLocation GOLDEN_APPLE_ID = ResourceLocation.withDefaultNamespace("golden_apple");
     public static final ResourceLocation ENCHANTED_GOLDEN_APPLE_ID = ResourceLocation.withDefaultNamespace("enchanted_golden_apple");
@@ -71,7 +72,8 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         ENDER_PEARL,
         GOLDEN_APPLE,
         ENCHANTED_GOLDEN_APPLE,
-        ENCHANTED_BOOK
+        ENCHANTED_BOOK,
+        GRINDSTONE
     }
 
     @Nullable
@@ -132,6 +134,8 @@ public class EssenceFluidBlockEntity extends BlockEntity {
                                                  @Nullable ResourceLocation boundItemId) {
         if (LODESTONE_ID.equals(boundBlockId)) {
             return SpecialType.LODESTONE;
+        } else if (GRINDSTONE_ID.equals(boundBlockId)) {
+            return SpecialType.GRINDSTONE;
         } else if (boundBlockId == null && BONE_MEAL_ID.equals(boundItemId)) {
             return SpecialType.BONE_MEAL;
         } else if (boundBlockId == null && CLOCK_ID.equals(boundItemId)) {

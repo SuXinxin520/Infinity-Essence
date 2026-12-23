@@ -11,11 +11,8 @@ import com.infinity.essence.recipe.EssenceBindingRecipe;
 import com.infinity.essence.registry.ModBlocks;
 import com.infinity.essence.registry.ModFluids;
 import com.infinity.essence.registry.ModItems;
-import com.infinity.essence.util.EnchantedBookEssenceHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -27,7 +24,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.AnvilUpdateEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
@@ -100,39 +96,6 @@ public class ModEvents {
                 extraToRemove -= removable;
             }
         }
-    }
-
-    @SubscribeEvent
-    public static void onAnvilUpdate(AnvilUpdateEvent event) {
-        if (!ModConfigs.enableEnchantedBookBucketUpgrade) {
-            return;
-        }
-        ItemStack left = event.getLeft();
-        ItemStack right = event.getRight();
-        if (!EnchantedBookEssenceHelper.isEnchantedBookBucket(left)
-                || !EnchantedBookEssenceHelper.isEnchantedBookBucket(right)) {
-            return;
-        }
-        if (event.getPlayer() == null) {
-            return;
-        }
-        EnchantedBookEssenceHelper.UpgradeResult result =
-                EnchantedBookEssenceHelper.tryUpgradeBuckets(left, right, event.getPlayer().registryAccess());
-        if (result == null) {
-            return;
-        }
-        ItemStack output = result.output();
-        int cost = Math.max(1, result.highestNewLevel());
-        String customName = event.getName();
-        if (customName != null && !customName.isBlank()) {
-            if (!customName.equals(output.getHoverName().getString())) {
-                output.set(DataComponents.CUSTOM_NAME, Component.literal(customName));
-                cost += 1;
-            }
-        }
-        event.setOutput(output);
-        event.setMaterialCost(1);
-        event.setCost(Math.min(39, cost));
     }
 
     @SubscribeEvent
