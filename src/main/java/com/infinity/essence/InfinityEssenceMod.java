@@ -42,7 +42,7 @@ public class InfinityEssenceMod {
 
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> ClientBootstrap::init);
 
-        LOGGER.info("Infinity Essence (1.20.1 Forge v2.5.7) mod initialized.");
+        LOGGER.info("Infinity Essence (1.20.1 Forge v2.5.8) mod initialized.");
     }
 
     private void onCommonSetup(final FMLCommonSetupEvent event) {

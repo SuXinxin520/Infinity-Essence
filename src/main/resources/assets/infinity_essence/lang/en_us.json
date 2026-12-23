@@ -238,8 +238,8 @@
 
   "infinity_essence.configuration.fused": "6. Fused Essence Buckets",
   "infinity_essence.configuration.fusedPourMode": "Fused Bucket Pour Mode",
-  "infinity_essence.configuration.ultimateMinEntriesPerBucket": "Min Entries Per Bucket for Ultimate (2-1024)",
-  "infinity_essence.configuration.ultimateMinEntriesPerBucket.tooltip": "Minimum number of distinct Essences required inside each of the 8 surrounding Fused Buckets (default 9, range 2-1024, zero duplicates across all 8).",
+  "infinity_essence.configuration.ultimateMinEntriesPerBucket": "Min Entries Per Bucket for Ultimate (1-1024)",
+  "infinity_essence.configuration.ultimateMinEntriesPerBucket.tooltip": "Minimum number of distinct Essences required inside each of the 8 surrounding buckets (default 9, range 1-1024; when set to 1, 8 distinct regular bound Essence Buckets work directly without Fused Buckets).",
   "infinity_essence.configuration.ultimateCenterItem": "Ultimate Recipe Center Catalyst Item",
   "infinity_essence.configuration.ultimateCenterItem.tooltip": "Item ID (e.g. minecraft:nether_star) or #namespace:tag placed in the exact center of the 3x3 grid when crafting the Ultimate Fused Essence Bucket.",
 
