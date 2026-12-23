@@ -3,10 +3,12 @@ package com.infinity.essence.client;
 import com.infinity.essence.data.EssenceCatalog;
 import com.infinity.essence.data.EssenceCatalog.CreativeCategory;
 import com.infinity.essence.data.EssenceCatalog.SortMode;
+import com.infinity.essence.data.EssenceCatalog.TabGroup;
 import com.infinity.essence.data.EssenceEntry;
 import com.infinity.essence.item.FusedEssenceBucketItem;
 import com.infinity.essence.network.FusedBucketActionPayload;
 import com.infinity.essence.util.EssenceVisuals;
+import com.mojang.math.Axis;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -32,41 +34,73 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Authentic vanilla Creative-Inventory-style selection GUI (without bottom player hotbar)
- * for Fused & Ultimate Essence Buckets:
- * - Exact 195x115 Creative panel with 9x5 18x18 slots & 14x90 draggable Creative scrollbar.
- * - Top & Bottom Creative tab rows (5 category tabs on left of each row = 10 per page).
- * - Above top tabs: pagination controls + page indicator; above that: colored title.
- * - Top-right 2 fixed tabs: Favorites & Search Items.
- * - Bottom-right 2 fixed tabs: Operator Utilities (Creative Ultimate only & only when vanilla
- *   Operator Items Tab option is enabled) & Survival Inventory (opens native InventoryScreen).
+ * 100% vanilla-textured Creative-Inventory-style selection GUI (without bottom hotbar)
+ * for Fused & Ultimate Essence Buckets (1.21.1 NeoForge):
+ * - Renders directly with vanilla Minecraft Creative Inventory textures & sprites so any
+ *   UI resource pack or GUI mod reskins it automatically.
+ * - Groups main mod tabs on the top/bottom bars and places their sub-tabs/addons on a
+ *   left vertical vanilla tab sidebar paginated via top-right < / > buttons (and mouse wheel).
+ * - Right-clicking the Search box clears the query immediately.
  */
 public class FusedEssenceScreen extends Screen {
+
+    private static final ResourceLocation CREATIVE_ITEMS_BG =
+            ResourceLocation.withDefaultNamespace("textures/gui/container/creative_inventory/tab_items.png");
+    private static final ResourceLocation CREATIVE_SEARCH_BG =
+            ResourceLocation.withDefaultNamespace("textures/gui/container/creative_inventory/tab_item_search.png");
+    private static final ResourceLocation GENERIC_54_BG =
+            ResourceLocation.withDefaultNamespace("textures/gui/container/generic_54.png");
+
+    private static final ResourceLocation SCROLLER_SPRITE =
+            ResourceLocation.withDefaultNamespace("container/creative_inventory/scroller");
+    private static final ResourceLocation SCROLLER_DISABLED_SPRITE =
+            ResourceLocation.withDefaultNamespace("container/creative_inventory/scroller_disabled");
+
+    private static final ResourceLocation[] TOP_UNSELECTED_TABS = new ResourceLocation[7];
+    private static final ResourceLocation[] TOP_SELECTED_TABS = new ResourceLocation[7];
+    private static final ResourceLocation[] BOTTOM_UNSELECTED_TABS = new ResourceLocation[7];
+    private static final ResourceLocation[] BOTTOM_SELECTED_TABS = new ResourceLocation[7];
+
+    static {
+        for (int i = 0; i < 7; i++) {
+            int n = i + 1;
+            TOP_UNSELECTED_TABS[i] = ResourceLocation.withDefaultNamespace("container/creative_inventory/tab_top_unselected_" + n);
+            TOP_SELECTED_TABS[i] = ResourceLocation.withDefaultNamespace("container/creative_inventory/tab_top_selected_" + n);
+            BOTTOM_UNSELECTED_TABS[i] = ResourceLocation.withDefaultNamespace("container/creative_inventory/tab_bottom_unselected_" + n);
+            BOTTOM_SELECTED_TABS[i] = ResourceLocation.withDefaultNamespace("container/creative_inventory/tab_bottom_selected_" + n);
+        }
+    }
 
     private static final int COLS = 9;
     private static final int ROWS = 5;
     private static final int VISIBLE_SLOTS = COLS * ROWS;
     private static final int SLOT_SIZE = 18;
 
-    // Exact vanilla Creative Inventory width (195), height without bottom hotbar (115)
     private static final int PANEL_W = 195;
     private static final int PANEL_H = 115;
 
     private static final int GRID_OFFSET_X = 8;
     private static final int GRID_OFFSET_Y = 17;
 
-    private static final int SCROLLBAR_OFFSET_X = 174;
-    private static final int SCROLLBAR_W = 14;
-    private static final int SCROLLBAR_H = ROWS * SLOT_SIZE; // 90
+    private static final int SCROLLBAR_OFFSET_X = 175;
+    private static final int SCROLLBAR_OFFSET_Y = 18;
+    private static final int SCROLLBAR_W = 12;
+    private static final int SCROLLBAR_H = 89;
     private static final int THUMB_H = 15;
 
     private static final int TAB_W = 26;
-    private static final int TAB_H = 28; // visible protrusion outside panel
+    private static final int TAB_H = 28;
+    private static final int TAB_TEX_H = 32;
     private static final int TAB_STRIDE = 27;
     private static final int LEFT_TABS_PER_ROW = 5;
-    private static final int CATEGORY_TABS_PER_PAGE = LEFT_TABS_PER_ROW * 2; // 10 per page (5 top + 5 bottom)
-    private static final int RIGHT_TAB_0_X = 141; // col 5 (Favorites / Operator Utilities)
-    private static final int RIGHT_TAB_1_X = 169; // col 6 (Search / Survival Inventory)
+    private static final int CATEGORY_TABS_PER_PAGE = LEFT_TABS_PER_ROW * 2;
+    private static final int RIGHT_TAB_0_X = 141;
+    private static final int RIGHT_TAB_1_X = 169;
+
+    // Left vertical sidebar for grouped sub-tabs / addon tabs
+    private static final int SIDEBAR_VISIBLE = 4;
+    private static final int SIDEBAR_TAB_H = 26;
+    private static final int SIDEBAR_TOP_OFFSET = 6;
 
     private enum ActiveTabKind {
         CATEGORY,
@@ -75,12 +109,16 @@ public class FusedEssenceScreen extends Screen {
         OPERATOR
     }
 
-    private record CategoryTab(
+    private record MainTab(
             boolean isAll,
             Component title,
             ItemStack icon,
-            @Nullable CreativeCategory creativeCategory
-    ) {}
+            List<CreativeCategory> subTabs
+    ) {
+        boolean hasSubTabs() {
+            return subTabs.size() > 1;
+        }
+    }
 
     private final InteractionHand hand;
 
@@ -94,18 +132,22 @@ public class FusedEssenceScreen extends Screen {
     private EditBox searchBox;
     private Button prevTabPageButton;
     private Button nextTabPageButton;
+    private Button prevSubTabButton;
+    private Button nextSubTabButton;
     private Button sortButton;
     @Nullable
     private Button emptyModeButton;
 
     private SortMode currentSortMode = SortMode.CREATIVE_TAB;
     private List<EssenceEntry> allOrderedEntries = List.of();
-    private List<CategoryTab> categoryTabs = List.of();
+    private List<MainTab> mainTabs = List.of();
     @Nullable
     private CreativeCategory opCategory = null;
 
     private ActiveTabKind activeTabKind = ActiveTabKind.CATEGORY;
-    private int activeCategoryIndex = 0;
+    private int activeMainIndex = 0;
+    private int activeSubIndex = 0;
+    private int subTabPage = 0;
     private int tabPage = 0;
     private int totalTabPages = 1;
 
@@ -122,6 +164,48 @@ public class FusedEssenceScreen extends Screen {
     public FusedEssenceScreen(InteractionHand hand) {
         super(Component.translatable("screen.infinity_essence.fused.title"));
         this.hand = hand;
+    }
+
+    /**
+     * Draws a crisp 9-sliced vanilla Minecraft container panel using {@code generic_54.png},
+     * ensuring 100% compatibility with UI resource packs & GUI overhaul mods.
+     */
+    public static void drawVanillaPanel(GuiGraphics g, int x, int y, int w, int h) {
+        int b = 7;
+        // 4 corners
+        g.blit(GENERIC_54_BG, x, y, 0, 0, b, b, 256, 256);
+        g.blit(GENERIC_54_BG, x + w - b, y, 176 - b, 0, b, b, 256, 256);
+        g.blit(GENERIC_54_BG, x, y + h - b, 0, 222 - b, b, b, 256, 256);
+        g.blit(GENERIC_54_BG, x + w - b, y + h - b, 176 - b, 222 - b, b, b, 256, 256);
+
+        // Top & bottom borders (tiled from 162px clean edge strip)
+        int innerW = w - b * 2;
+        for (int dx = 0; dx < innerW; ) {
+            int seg = Math.min(162, innerW - dx);
+            g.blit(GENERIC_54_BG, x + b + dx, y, b, 0, seg, b, 256, 256);
+            g.blit(GENERIC_54_BG, x + b + dx, y + h - b, b, 222 - b, seg, b, 256, 256);
+            dx += seg;
+        }
+
+        // Left & right borders (tiled from 208px clean edge strip)
+        int innerH = h - b * 2;
+        for (int dy = 0; dy < innerH; ) {
+            int seg = Math.min(208, innerH - dy);
+            g.blit(GENERIC_54_BG, x, y + b + dy, 0, b, b, seg, 256, 256);
+            g.blit(GENERIC_54_BG, x + w - b, y + b + dy, 176 - b, b, b, seg, 256, 256);
+            dy += seg;
+        }
+
+        // Interior background (tiled from clean 160x8 top-header fill of generic_54.png)
+        for (int dy = 0; dy < innerH; ) {
+            int segH = Math.min(8, innerH - dy);
+            for (int dx = 0; dx < innerW; ) {
+                int segW = Math.min(160, innerW - dx);
+                g.blit(GENERIC_54_BG, x + b + dx, y + b + dy, 8, 8, segW, segH, 256, 256);
+                dx += segW;
+            }
+            dy += segH;
+        }
     }
 
     @Nullable
@@ -142,8 +226,16 @@ public class FusedEssenceScreen extends Screen {
         if (!isCreativeUltimate(stack) || opCategory == null) {
             return false;
         }
-        Minecraft mc = Minecraft.getInstance();
-        return mc.options.operatorItemsTab().get();
+        return Minecraft.getInstance().options.operatorItemsTab().get();
+    }
+
+    @Nullable
+    private MainTab getActiveMainTab() {
+        if (activeTabKind != ActiveTabKind.CATEGORY || mainTabs.isEmpty()
+                || activeMainIndex < 0 || activeMainIndex >= mainTabs.size()) {
+            return null;
+        }
+        return mainTabs.get(activeMainIndex);
     }
 
     @Override
@@ -155,14 +247,14 @@ public class FusedEssenceScreen extends Screen {
         this.gridLeft = this.leftPos + GRID_OFFSET_X;
         this.gridTop = this.topPos + GRID_OFFSET_Y;
         this.scrollX = this.leftPos + SCROLLBAR_OFFSET_X;
-        this.scrollY = this.gridTop;
+        this.scrollY = this.topPos + SCROLLBAR_OFFSET_Y;
 
         ItemStack stack = getBucketStack();
         if (stack != null) {
             this.currentSortMode = FusedEssenceBucketItem.getSortMode(stack);
         }
 
-        // Tab pagination buttons directly above top tabs (below colored title)
+        // Main tab pagination directly above top tabs (below colored title)
         int navY = topPos - TAB_H - 19;
         this.prevTabPageButton = Button.builder(Component.literal("<"), btn -> {
             if (tabPage > 0) {
@@ -180,7 +272,30 @@ public class FusedEssenceScreen extends Screen {
         }).bounds(leftPos + PANEL_W - 20, navY, 20, 16).build();
         this.addRenderableWidget(this.nextTabPageButton);
 
-        // Vanilla Creative-style embedded search box (only shown when Search tab is active; NEVER focused on open)
+        // Top-right corner mini buttons to paginate the left addon/sub-tab sidebar
+        this.prevSubTabButton = Button.builder(Component.literal("<"), btn -> {
+            if (subTabPage > 0) {
+                subTabPage--;
+                updateNavigationButtons();
+            }
+        }).bounds(leftPos + 162, topPos + 3, 12, 12).build();
+        this.prevSubTabButton.visible = false;
+        this.addRenderableWidget(this.prevSubTabButton);
+
+        this.nextSubTabButton = Button.builder(Component.literal(">"), btn -> {
+            MainTab mt = getActiveMainTab();
+            if (mt != null) {
+                int maxSubPage = Math.max(0, (int) Math.ceil((double) mt.subTabs().size() / SIDEBAR_VISIBLE) - 1);
+                if (subTabPage < maxSubPage) {
+                    subTabPage++;
+                    updateNavigationButtons();
+                }
+            }
+        }).bounds(leftPos + 175, topPos + 3, 12, 12).build();
+        this.nextSubTabButton.visible = false;
+        this.addRenderableWidget(this.nextSubTabButton);
+
+        // Vanilla Creative embedded search box (uses tab_item_search.png's own search frame; never focused on open)
         this.searchBox = new EditBox(this.font, leftPos + 82, topPos + 6, 88, 9,
                 Component.translatable("itemGroup.search"));
         this.searchBox.setBordered(false);
@@ -194,7 +309,7 @@ public class FusedEssenceScreen extends Screen {
         this.searchBox.setFocused(false);
         this.addRenderableWidget(this.searchBox);
 
-        // Compact utility controls cleanly below bottom tabs
+        // Compact vanilla buttons neatly below bottom tabs
         int utilY = topPos + PANEL_H + TAB_H + 5;
         boolean showEmptyModeToggle = stack != null && FusedEssenceBucketItem.isSoulBound(stack);
         if (showEmptyModeToggle) {
@@ -272,7 +387,7 @@ public class FusedEssenceScreen extends Screen {
         ItemStack stack = getBucketStack();
         if (stack == null || mc.level == null || !(stack.getItem() instanceof FusedEssenceBucketItem fused)) {
             this.allOrderedEntries = List.of();
-            this.categoryTabs = List.of();
+            this.mainTabs = List.of();
             this.opCategory = null;
             this.filteredEntries = List.of();
             this.pouredIds = Set.of();
@@ -294,32 +409,34 @@ public class FusedEssenceScreen extends Screen {
                 ? EssenceCatalog.getOpCategory(mc.level.registryAccess())
                 : null;
 
-        if (rebuildTabs || this.categoryTabs.isEmpty()) {
-            List<CategoryTab> tabs = new ArrayList<>();
+        if (rebuildTabs || this.mainTabs.isEmpty()) {
+            List<MainTab> tabs = new ArrayList<>();
             if (fused.getTier() == FusedEssenceBucketItem.Tier.FUSED) {
-                tabs.add(new CategoryTab(
+                tabs.add(new MainTab(
                         true,
                         Component.translatable("screen.infinity_essence.fused.tab_all"),
                         new ItemStack(Items.CHEST),
-                        null
+                        List.of()
                 ));
             }
-            List<CreativeCategory> creativeCats = EssenceCatalog.getCategoriesForEntries(this.allOrderedEntries, mc.level.registryAccess());
-            for (CreativeCategory cat : creativeCats) {
-                tabs.add(new CategoryTab(false, cat.title(), cat.icon(), cat));
+            List<TabGroup> groups = EssenceCatalog.getGroupedCategoriesForEntries(this.allOrderedEntries, mc.level.registryAccess());
+            for (TabGroup group : groups) {
+                tabs.add(new MainTab(false, group.primary().title(), group.primary().icon(), group.subTabs()));
             }
             if (tabs.isEmpty()) {
-                tabs.add(new CategoryTab(
+                tabs.add(new MainTab(
                         true,
                         Component.translatable("screen.infinity_essence.fused.tab_all"),
                         new ItemStack(Items.BUCKET),
-                        null
+                        List.of()
                 ));
             }
-            this.categoryTabs = tabs;
-            this.totalTabPages = Math.max(1, (int) Math.ceil((double) this.categoryTabs.size() / CATEGORY_TABS_PER_PAGE));
-            if (this.activeCategoryIndex >= this.categoryTabs.size()) {
-                this.activeCategoryIndex = 0;
+            this.mainTabs = tabs;
+            this.totalTabPages = Math.max(1, (int) Math.ceil((double) this.mainTabs.size() / CATEGORY_TABS_PER_PAGE));
+            if (this.activeMainIndex >= this.mainTabs.size()) {
+                this.activeMainIndex = 0;
+                this.activeSubIndex = 0;
+                this.subTabPage = 0;
             }
             this.tabPage = Mth.clamp(this.tabPage, 0, this.totalTabPages - 1);
             if (this.activeTabKind == ActiveTabKind.OPERATOR && !shouldShowOperatorTab(stack)) {
@@ -330,10 +447,15 @@ public class FusedEssenceScreen extends Screen {
         applyFilter();
     }
 
-    private void switchToTab(ActiveTabKind kind, int categoryIdx, boolean focusSearchBox) {
+    private void switchToTab(ActiveTabKind kind, int mainIdx, boolean focusSearchBox) {
+        boolean changedMain = (kind != this.activeTabKind) || (kind == ActiveTabKind.CATEGORY && mainIdx != this.activeMainIndex);
         this.activeTabKind = kind;
         if (kind == ActiveTabKind.CATEGORY) {
-            this.activeCategoryIndex = Mth.clamp(categoryIdx, 0, Math.max(0, categoryTabs.size() - 1));
+            this.activeMainIndex = Mth.clamp(mainIdx, 0, Math.max(0, mainTabs.size() - 1));
+            if (changedMain) {
+                this.activeSubIndex = 0;
+                this.subTabPage = 0;
+            }
         }
         boolean isSearch = (kind == ActiveTabKind.SEARCH);
         if (this.searchBox != null) {
@@ -348,6 +470,14 @@ public class FusedEssenceScreen extends Screen {
                 }
             }
         }
+        this.scrollRow = 0;
+        applyFilter();
+    }
+
+    private void selectSubTab(int subIdx) {
+        MainTab mt = getActiveMainTab();
+        if (mt == null || subIdx < 0 || subIdx >= mt.subTabs().size()) return;
+        this.activeSubIndex = subIdx;
         this.scrollRow = 0;
         applyFilter();
     }
@@ -385,9 +515,7 @@ public class FusedEssenceScreen extends Screen {
         return switch (activeTabKind) {
             case SEARCH -> allOrderedEntries;
             case FAVORITES -> {
-                if (favoriteIds.isEmpty()) {
-                    yield List.of();
-                }
+                if (favoriteIds.isEmpty()) yield List.of();
                 List<EssenceEntry> favs = new ArrayList<>();
                 for (EssenceEntry entry : allOrderedEntries) {
                     if (favoriteIds.contains(entry.canonicalItemId())) {
@@ -397,9 +525,7 @@ public class FusedEssenceScreen extends Screen {
                 yield favs;
             }
             case OPERATOR -> {
-                if (opCategory == null) {
-                    yield List.of();
-                }
+                if (opCategory == null) yield List.of();
                 List<EssenceEntry> list = new ArrayList<>();
                 for (EssenceEntry entry : allOrderedEntries) {
                     if (opCategory.items().contains(entry.resolveItem())) {
@@ -409,14 +535,12 @@ public class FusedEssenceScreen extends Screen {
                 yield list;
             }
             case CATEGORY -> {
-                if (categoryTabs.isEmpty() || activeCategoryIndex < 0 || activeCategoryIndex >= categoryTabs.size()) {
+                MainTab mt = getActiveMainTab();
+                if (mt == null || mt.isAll() || mt.subTabs().isEmpty()) {
                     yield allOrderedEntries;
                 }
-                CategoryTab tab = categoryTabs.get(activeCategoryIndex);
-                if (tab.isAll() || tab.creativeCategory() == null) {
-                    yield allOrderedEntries;
-                }
-                Set<Item> allowed = tab.creativeCategory().items();
+                int idx = Mth.clamp(activeSubIndex, 0, mt.subTabs().size() - 1);
+                Set<Item> allowed = mt.subTabs().get(idx).items();
                 List<EssenceEntry> list = new ArrayList<>();
                 for (EssenceEntry entry : allOrderedEntries) {
                     if (allowed.contains(entry.resolveItem())) {
@@ -434,10 +558,11 @@ public class FusedEssenceScreen extends Screen {
             case SEARCH -> Component.translatable("itemGroup.search");
             case OPERATOR -> opCategory != null ? opCategory.title() : Component.translatable("itemGroup.op");
             case CATEGORY -> {
-                if (!categoryTabs.isEmpty() && activeCategoryIndex >= 0 && activeCategoryIndex < categoryTabs.size()) {
-                    yield categoryTabs.get(activeCategoryIndex).title();
-                }
-                yield Component.translatable("screen.infinity_essence.fused.tab_all");
+                MainTab mt = getActiveMainTab();
+                if (mt == null) yield Component.translatable("screen.infinity_essence.fused.tab_all");
+                if (mt.isAll() || mt.subTabs().isEmpty()) yield mt.title();
+                int idx = Mth.clamp(activeSubIndex, 0, mt.subTabs().size() - 1);
+                yield mt.subTabs().get(idx).title();
             }
         };
     }
@@ -459,38 +584,31 @@ public class FusedEssenceScreen extends Screen {
         if (this.nextTabPageButton != null) {
             this.nextTabPageButton.active = this.tabPage < this.totalTabPages - 1;
         }
+        MainTab mt = getActiveMainTab();
+        boolean showSubNav = (mt != null && mt.subTabs().size() > SIDEBAR_VISIBLE);
+        int totalSubPages = showSubNav
+                ? Math.max(1, (int) Math.ceil((double) mt.subTabs().size() / SIDEBAR_VISIBLE))
+                : 1;
+        this.subTabPage = Mth.clamp(this.subTabPage, 0, totalSubPages - 1);
+        if (this.prevSubTabButton != null) {
+            this.prevSubTabButton.visible = showSubNav;
+            this.prevSubTabButton.active = showSubNav && this.subTabPage > 0;
+        }
+        if (this.nextSubTabButton != null) {
+            this.nextSubTabButton.visible = showSubNav;
+            this.nextSubTabButton.active = showSubNav && this.subTabPage < totalSubPages - 1;
+        }
     }
 
-    // ==================== Tab Rendering (Top & Bottom Creative Inventory Tabs) ====================
+    // ==================== Vanilla Sprite Tab Rendering ====================
 
-    private void drawTopTab(GuiGraphics g, int x, boolean active, ItemStack icon, boolean starOverlay) {
-        int ty = active ? (topPos - TAB_H) : (topPos - TAB_H + 2);
-        int th = active ? (TAB_H + 4) : (TAB_H - 2);
-
-        if (active) {
-            // Outer black border (top + sides, open at bottom to merge seamlessly into panel)
-            g.fill(x + 1, ty, x + TAB_W - 1, ty + 1, 0xFF000000);
-            g.fill(x, ty + 1, x + 1, topPos + 2, 0xFF000000);
-            g.fill(x + TAB_W - 1, ty + 1, x + TAB_W, topPos + 2, 0xFF000000);
-            // Main body overlapping panel top border
-            g.fill(x + 1, ty + 1, x + TAB_W - 1, ty + th, 0xFFC6C6C6);
-            // White top/left inner highlight
-            g.fill(x + 1, ty + 1, x + TAB_W - 2, ty + 3, 0xFFFFFFFF);
-            g.fill(x + 1, ty + 1, x + 3, topPos + 2, 0xFFFFFFFF);
-            // Dark right inner shadow
-            g.fill(x + TAB_W - 3, ty + 2, x + TAB_W - 1, topPos + 2, 0xFF555555);
-        } else {
-            g.fill(x + 1, ty, x + TAB_W - 1, ty + 1, 0xFF000000);
-            g.fill(x, ty + 1, x + 1, topPos, 0xFF000000);
-            g.fill(x + TAB_W - 1, ty + 1, x + TAB_W, topPos, 0xFF000000);
-            g.fill(x + 1, ty + 1, x + TAB_W - 1, topPos, 0xFF8B8B8B);
-            g.fill(x + 1, ty + 1, x + TAB_W - 2, ty + 2, 0xFFB0B0B0);
-            g.fill(x + 1, ty + 1, x + 2, topPos, 0xFFB0B0B0);
-            g.fill(x + TAB_W - 2, ty + 2, x + TAB_W - 1, topPos, 0xFF555555);
-        }
+    private void drawTopTab(GuiGraphics g, int x, int spriteCol, boolean active, ItemStack icon, boolean starOverlay) {
+        int ty = topPos - TAB_H;
+        ResourceLocation sprite = active ? TOP_SELECTED_TABS[spriteCol] : TOP_UNSELECTED_TABS[spriteCol];
+        g.blitSprite(sprite, x, ty, TAB_W, TAB_TEX_H);
 
         if (!icon.isEmpty()) {
-            g.renderItem(icon, x + 5, active ? (ty + 7) : (ty + 6));
+            g.renderItem(icon, x + 5, active ? (ty + 8) : (ty + 7));
         }
         if (starOverlay) {
             g.pose().pushPose();
@@ -500,82 +618,114 @@ public class FusedEssenceScreen extends Screen {
         }
     }
 
-    private void drawBottomTab(GuiGraphics g, int x, boolean active, ItemStack icon) {
-        int panelBottom = topPos + PANEL_H;
-        int by = active ? (panelBottom - 4) : panelBottom;
-        int bottomEdge = active ? (panelBottom + TAB_H) : (panelBottom + TAB_H - 2);
-
-        if (active) {
-            g.fill(x + 1, bottomEdge - 1, x + TAB_W - 1, bottomEdge, 0xFF000000);
-            g.fill(x, panelBottom - 2, x + 1, bottomEdge - 1, 0xFF000000);
-            g.fill(x + TAB_W - 1, panelBottom - 2, x + TAB_W, bottomEdge - 1, 0xFF000000);
-            g.fill(x + 1, by, x + TAB_W - 1, bottomEdge - 1, 0xFFC6C6C6);
-            // Left white inner highlight
-            g.fill(x + 1, panelBottom - 2, x + 3, bottomEdge - 2, 0xFFFFFFFF);
-            // Bottom & right dark inner shadow
-            g.fill(x + 2, bottomEdge - 3, x + TAB_W - 1, bottomEdge - 1, 0xFF555555);
-            g.fill(x + TAB_W - 3, panelBottom - 2, x + TAB_W - 1, bottomEdge - 1, 0xFF555555);
-        } else {
-            g.fill(x + 1, bottomEdge - 1, x + TAB_W - 1, bottomEdge, 0xFF000000);
-            g.fill(x, panelBottom, x + 1, bottomEdge - 1, 0xFF000000);
-            g.fill(x + TAB_W - 1, panelBottom, x + TAB_W, bottomEdge - 1, 0xFF000000);
-            g.fill(x + 1, panelBottom, x + TAB_W - 1, bottomEdge - 1, 0xFF8B8B8B);
-            g.fill(x + 1, panelBottom, x + 2, bottomEdge - 2, 0xFFB0B0B0);
-            g.fill(x + 2, bottomEdge - 2, x + TAB_W - 1, bottomEdge - 1, 0xFF555555);
-            g.fill(x + TAB_W - 2, panelBottom, x + TAB_W - 1, bottomEdge - 1, 0xFF555555);
-        }
+    private void drawBottomTab(GuiGraphics g, int x, int spriteCol, boolean active, ItemStack icon) {
+        int by = topPos + PANEL_H - 4;
+        ResourceLocation sprite = active ? BOTTOM_SELECTED_TABS[spriteCol] : BOTTOM_UNSELECTED_TABS[spriteCol];
+        g.blitSprite(sprite, x, by, TAB_W, TAB_TEX_H);
 
         if (!icon.isEmpty()) {
-            g.renderItem(icon, x + 5, active ? (panelBottom + 5) : (panelBottom + 4));
+            g.renderItem(icon, x + 5, active ? (by + 9) : (by + 8));
+        }
+    }
+
+    /**
+     * Draws a left-side vertical sub-tab by rotating the vanilla Creative top-tab sprite 90° CCW,
+     * preserving 100% native resource-pack compatibility!
+     */
+    private void drawLeftSubTab(GuiGraphics g, int row, boolean active, ItemStack icon) {
+        int ly = topPos + SIDEBAR_TOP_OFFSET + row * SIDEBAR_TAB_H;
+        int lx = leftPos - TAB_H;
+        ResourceLocation sprite = active ? TOP_SELECTED_TABS[1] : TOP_UNSELECTED_TABS[1];
+
+        g.pose().pushPose();
+        g.pose().translate(lx, ly + TAB_W, 0);
+        g.pose().mulPose(Axis.ZP.rotationDegrees(-90.0f));
+        g.blitSprite(sprite, 0, 0, TAB_W, TAB_TEX_H);
+        g.pose().popPose();
+
+        if (!icon.isEmpty()) {
+            g.renderItem(icon, active ? (lx + 8) : (lx + 6), ly + 5);
         }
     }
 
     private void renderAllTabs(GuiGraphics g, boolean activePass, @Nullable ItemStack bucketStack) {
         int pageBase = tabPage * CATEGORY_TABS_PER_PAGE;
 
-        // Top-left 5 category tabs
+        // Top-left 5 main tabs
         for (int col = 0; col < LEFT_TABS_PER_ROW; col++) {
             int idx = pageBase + col;
-            if (idx >= categoryTabs.size()) break;
-            boolean active = (activeTabKind == ActiveTabKind.CATEGORY && activeCategoryIndex == idx);
+            if (idx >= mainTabs.size()) break;
+            boolean active = (activeTabKind == ActiveTabKind.CATEGORY && activeMainIndex == idx);
             if (active != activePass) continue;
-            CategoryTab tab = categoryTabs.get(idx);
-            drawTopTab(g, leftPos + col * TAB_STRIDE, active, tab.icon(), false);
+            MainTab tab = mainTabs.get(idx);
+            drawTopTab(g, leftPos + col * TAB_STRIDE, col, active, tab.icon(), false);
         }
 
         // Top-right 2 fixed tabs: Favorites (col 5) & Search (col 6)
         boolean favActive = (activeTabKind == ActiveTabKind.FAVORITES);
         if (favActive == activePass) {
-            drawTopTab(g, leftPos + RIGHT_TAB_0_X, favActive, new ItemStack(Items.NETHER_STAR), true);
+            drawTopTab(g, leftPos + RIGHT_TAB_0_X, 5, favActive, new ItemStack(Items.NETHER_STAR), true);
         }
         boolean searchActive = (activeTabKind == ActiveTabKind.SEARCH);
         if (searchActive == activePass) {
-            drawTopTab(g, leftPos + RIGHT_TAB_1_X, searchActive, new ItemStack(Items.COMPASS), false);
+            drawTopTab(g, leftPos + RIGHT_TAB_1_X, 6, searchActive, new ItemStack(Items.COMPASS), false);
         }
 
-        // Bottom-left 5 category tabs
+        // Bottom-left 5 main tabs
         for (int col = 0; col < LEFT_TABS_PER_ROW; col++) {
             int idx = pageBase + LEFT_TABS_PER_ROW + col;
-            if (idx >= categoryTabs.size()) break;
-            boolean active = (activeTabKind == ActiveTabKind.CATEGORY && activeCategoryIndex == idx);
+            if (idx >= mainTabs.size()) break;
+            boolean active = (activeTabKind == ActiveTabKind.CATEGORY && activeMainIndex == idx);
             if (active != activePass) continue;
-            CategoryTab tab = categoryTabs.get(idx);
-            drawBottomTab(g, leftPos + col * TAB_STRIDE, active, tab.icon());
+            MainTab tab = mainTabs.get(idx);
+            drawBottomTab(g, leftPos + col * TAB_STRIDE, col, active, tab.icon());
         }
 
-        // Bottom-right 2 fixed tabs: Operator Utilities (conditional) & Survival Inventory (always inactive button)
+        // Bottom-right 2 fixed tabs: Operator Utilities (conditional) & Survival Inventory
         if (shouldShowOperatorTab(bucketStack)) {
             boolean opActive = (activeTabKind == ActiveTabKind.OPERATOR);
             if (opActive == activePass) {
                 ItemStack opIcon = opCategory != null && !opCategory.icon().isEmpty()
                         ? opCategory.icon()
                         : new ItemStack(Items.COMMAND_BLOCK);
-                drawBottomTab(g, leftPos + RIGHT_TAB_0_X, opActive, opIcon);
+                drawBottomTab(g, leftPos + RIGHT_TAB_0_X, 5, opActive, opIcon);
             }
         }
         if (!activePass) {
-            drawBottomTab(g, leftPos + RIGHT_TAB_1_X, false, new ItemStack(Items.CHEST));
+            drawBottomTab(g, leftPos + RIGHT_TAB_1_X, 6, false, new ItemStack(Items.CHEST));
         }
+
+        // Left vertical sidebar sub-tabs (shown when active main tab has >= 2 sub-tabs)
+        MainTab activeMain = getActiveMainTab();
+        if (activeMain != null && activeMain.hasSubTabs()) {
+            int subStart = subTabPage * SIDEBAR_VISIBLE;
+            for (int row = 0; row < SIDEBAR_VISIBLE; row++) {
+                int sIdx = subStart + row;
+                if (sIdx >= activeMain.subTabs().size()) break;
+                boolean subActive = (sIdx == activeSubIndex);
+                if (subActive != activePass) continue;
+                CreativeCategory sub = activeMain.subTabs().get(sIdx);
+                drawLeftSubTab(g, row, subActive, sub.icon());
+            }
+        }
+    }
+
+    private void renderVanillaCreativePanel(GuiGraphics g) {
+        ResourceLocation bg = (activeTabKind == ActiveTabKind.SEARCH) ? CREATIVE_SEARCH_BG : CREATIVE_ITEMS_BG;
+        // Top 109px: panel header, 9x5 slots, and scrollbar groove (excludes bottom hotbar!)
+        g.blit(bg, leftPos, topPos, 0, 0, PANEL_W, 109, 256, 256);
+        // Bottom 6px frame cap from y=130..136 of the vanilla texture
+        g.blit(bg, leftPos, topPos + 109, 0, 130, PANEL_W, 6, 256, 256);
+        // Cleanly close the bottom lip of the scrollbar track at y=108 using the texture's own track bottom
+        g.blit(bg, leftPos + 174, topPos + 108, 174, 129, 14, 2, 256, 256);
+    }
+
+    private void renderCreativeScrollbar(GuiGraphics g) {
+        int trackSpan = SCROLLBAR_H - THUMB_H;
+        float progress = maxScrollRow > 0 ? ((float) scrollRow / (float) maxScrollRow) : 0.0f;
+        int thumbY = scrollY + Math.round(progress * trackSpan);
+        g.blitSprite(maxScrollRow > 0 ? SCROLLER_SPRITE : SCROLLER_DISABLED_SPRITE,
+                scrollX, thumbY, SCROLLBAR_W, THUMB_H);
     }
 
     @Override
@@ -583,37 +733,8 @@ public class FusedEssenceScreen extends Screen {
         guiGraphics.fill(0, 0, this.width, this.height, 0x80101010);
         ItemStack stack = getBucketStack();
         renderAllTabs(guiGraphics, false, stack);
-        drawVanillaPanel(guiGraphics, leftPos, topPos, PANEL_W, PANEL_H);
+        renderVanillaCreativePanel(guiGraphics);
         renderAllTabs(guiGraphics, true, stack);
-    }
-
-    private void renderCreativeScrollbar(GuiGraphics g) {
-        g.fill(scrollX, scrollY, scrollX + SCROLLBAR_W, scrollY + SCROLLBAR_H, 0xFF373737);
-        g.fill(scrollX + 1, scrollY + 1, scrollX + SCROLLBAR_W, scrollY + SCROLLBAR_H, 0xFFFFFFFF);
-        g.fill(scrollX + 1, scrollY + 1, scrollX + SCROLLBAR_W - 1, scrollY + SCROLLBAR_H - 1, 0xFF8B8B8B);
-
-        int innerX = scrollX + 1;
-        int innerW = SCROLLBAR_W - 2;
-        int trackSpan = SCROLLBAR_H - 2 - THUMB_H;
-        float progress = maxScrollRow > 0 ? ((float) scrollRow / (float) maxScrollRow) : 0.0f;
-        int thumbY = scrollY + 1 + Math.round(progress * trackSpan);
-
-        if (maxScrollRow > 0) {
-            g.fill(innerX, thumbY, innerX + innerW, thumbY + THUMB_H, 0xFFC6C6C6);
-            g.fill(innerX, thumbY, innerX + innerW - 1, thumbY + 1, 0xFFFFFFFF);
-            g.fill(innerX, thumbY, innerX + 1, thumbY + THUMB_H - 1, 0xFFFFFFFF);
-            g.fill(innerX + 1, thumbY + THUMB_H - 1, innerX + innerW, thumbY + THUMB_H, 0xFF555555);
-            g.fill(innerX + innerW - 1, thumbY + 1, innerX + innerW, thumbY + THUMB_H, 0xFF555555);
-            g.fill(innerX + 2, thumbY + 4, innerX + innerW - 2, thumbY + 5, 0xFF8B8B8B);
-            g.fill(innerX + 2, thumbY + 7, innerX + innerW - 2, thumbY + 8, 0xFF8B8B8B);
-            g.fill(innerX + 2, thumbY + 10, innerX + innerW - 2, thumbY + 11, 0xFF8B8B8B);
-        } else {
-            g.fill(innerX, thumbY, innerX + innerW, thumbY + THUMB_H, 0xFF6B6B6B);
-            g.fill(innerX, thumbY, innerX + innerW - 1, thumbY + 1, 0xFF808080);
-            g.fill(innerX, thumbY, innerX + 1, thumbY + THUMB_H - 1, 0xFF808080);
-            g.fill(innerX + 1, thumbY + THUMB_H - 1, innerX + innerW, thumbY + THUMB_H, 0xFF4A4A4A);
-            g.fill(innerX + innerW - 1, thumbY + 1, innerX + innerW, thumbY + THUMB_H, 0xFF4A4A4A);
-        }
     }
 
     private void updateScrollFromMouseY(double mouseY) {
@@ -621,42 +742,27 @@ public class FusedEssenceScreen extends Screen {
             setScrollRow(0);
             return;
         }
-        double trackTop = scrollY + 1 + THUMB_H / 2.0;
-        double trackSpan = Math.max(1.0, SCROLLBAR_H - 2 - THUMB_H);
+        double trackTop = scrollY + THUMB_H / 2.0;
+        double trackSpan = Math.max(1.0, SCROLLBAR_H - THUMB_H);
         double ratio = Mth.clamp((mouseY - trackTop) / trackSpan, 0.0, 1.0);
         setScrollRow((int) Math.round(ratio * maxScrollRow));
     }
 
     private boolean isOverScrollbar(double mouseX, double mouseY) {
-        return mouseX >= scrollX && mouseX < scrollX + SCROLLBAR_W
-                && mouseY >= scrollY && mouseY < scrollY + SCROLLBAR_H;
+        return mouseX >= scrollX - 1 && mouseX < scrollX + SCROLLBAR_W + 1
+                && mouseY >= scrollY - 1 && mouseY < scrollY + SCROLLBAR_H + 1;
     }
 
-    public static void drawVanillaPanel(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF000000);
-        g.fill(x, y, x + w, y + h, 0xFFC6C6C6);
-        g.fill(x, y, x + w - 1, y + 2, 0xFFFFFFFF);
-        g.fill(x, y, x + 2, y + h - 1, 0xFFFFFFFF);
-        g.fill(x + 1, y + h - 2, x + w, y + h, 0xFF555555);
-        g.fill(x + w - 2, y + 1, x + w, y + h, 0xFF555555);
-        g.fill(x + w - 2, y, x + w, y + 2, 0xFFC6C6C6);
-        g.fill(x, y + h - 2, x + 2, y + h, 0xFFC6C6C6);
-    }
-
-    public static void drawVanillaSlot(GuiGraphics g, int sx, int sy, int size, boolean selected, boolean poured) {
-        if (selected) {
-            g.fill(sx, sy, sx + size, sy + size, 0xFF3C8527);
-            g.fill(sx + 1, sy + 1, sx + size - 1, sy + size - 1, poured ? 0xFF7B857B : 0xFFA2BD9E);
-            return;
-        }
-        g.fill(sx, sy, sx + size, sy + size, 0xFF373737);
-        g.fill(sx + 1, sy + 1, sx + size, sy + size, 0xFFFFFFFF);
-        g.fill(sx + 1, sy + 1, sx + size - 1, sy + size - 1, poured ? 0xFF767676 : 0xFF8B8B8B);
+    private boolean isOverLeftSidebar(double mouseX, double mouseY) {
+        MainTab mt = getActiveMainTab();
+        if (mt == null || !mt.hasSubTabs()) return false;
+        return mouseX >= leftPos - TAB_H && mouseX < leftPos
+                && mouseY >= topPos + SIDEBAR_TOP_OFFSET
+                && mouseY < topPos + SIDEBAR_TOP_OFFSET + SIDEBAR_VISIBLE * SIDEBAR_TAB_H;
     }
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        // Draw embedded Creative dark search box background before widgets so EditBox text renders crisp on top
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
         ItemStack bucketStack = getBucketStack();
@@ -669,25 +775,22 @@ public class FusedEssenceScreen extends Screen {
         guiGraphics.drawCenteredString(this.font, EssenceVisuals.styledName(rawTitle),
                 leftPos + PANEL_W / 2, topPos - TAB_H - 33, 0xFFFFFF);
 
-        // 2. Tab page indicator right between < and > buttons (above top tabs)
+        // 2. Main tab page counter centered between < and >
         String tabPageText = (tabPage + 1) + " / " + totalTabPages;
         guiGraphics.drawCenteredString(this.font, Component.literal(tabPageText),
                 leftPos + PANEL_W / 2, topPos - TAB_H - 15, 0xFFFFFF);
 
-        // 3. Panel top header: active tab title (vanilla dark gray, left-aligned) + embedded Search bar background
-        guiGraphics.drawString(this.font, activeTabTitle(), leftPos + 8, topPos + 6, 0xFF404040, false);
-        if (activeTabKind == ActiveTabKind.SEARCH && this.searchBox != null) {
-            int bx = leftPos + 80;
-            int by = topPos + 4;
-            int bw = 91;
-            int bh = 12;
-            guiGraphics.fill(bx, by, bx + bw, by + bh, 0xFF373737);
-            guiGraphics.fill(bx + 1, by + 1, bx + bw, by + bh, 0xFFFFFFFF);
-            guiGraphics.fill(bx + 1, by + 1, bx + bw - 1, by + bh - 1, 0xFF000000);
-            this.searchBox.render(guiGraphics, mouseX, mouseY, partialTick);
+        // 3. Active tab title inside panel header (trimmed cleanly if sidebar pagination buttons are visible)
+        String headerTitle = activeTabTitle().getString();
+        MainTab activeMain = getActiveMainTab();
+        int maxTitleW = (activeTabKind == ActiveTabKind.SEARCH) ? 70
+                : (activeMain != null && activeMain.subTabs().size() > SIDEBAR_VISIBLE ? 148 : 176);
+        if (this.font.width(headerTitle) > maxTitleW) {
+            headerTitle = this.font.plainSubstrByWidth(headerTitle, Math.max(16, maxTitleW - this.font.width("…"))) + "…";
         }
+        guiGraphics.drawString(this.font, headerTitle, leftPos + 8, topPos + 6, 0xFF404040, false);
 
-        // 4. 9x5 vanilla 18x18 item grid
+        // 4. 9x5 item icons & overlays directly inside vanilla tab_items.png slots
         Minecraft mc = Minecraft.getInstance();
         int startIdx = scrollRow * COLS;
         int endIdx = Math.min(filteredEntries.size(), startIdx + VISIBLE_SLOTS);
@@ -696,57 +799,56 @@ public class FusedEssenceScreen extends Screen {
         boolean hoveredFav = false;
 
         for (int slot = 0; slot < VISIBLE_SLOTS; slot++) {
+            int entryIdx = startIdx + slot;
+            if (entryIdx >= endIdx) break;
             int col = slot % COLS;
             int row = slot / COLS;
             int sx = gridLeft + col * SLOT_SIZE;
             int sy = gridTop + row * SLOT_SIZE;
 
-            int entryIdx = startIdx + slot;
-            if (entryIdx < endIdx) {
-                EssenceEntry entry = filteredEntries.get(entryIdx);
-                boolean isEmptyModeEntry = fusedItem != null && fusedItem.isCreativeEmptyBucketEntry(entry);
-                boolean isPoured = !isEmptyModeEntry && pouredIds.contains(entry.canonicalItemId());
-                boolean isFav = favoriteIds.contains(entry.canonicalItemId());
-                boolean isSelected = currentSelected != null && currentSelected.sameTarget(entry);
-                boolean isHovered = mouseX >= sx && mouseX < sx + SLOT_SIZE && mouseY >= sy && mouseY < sy + SLOT_SIZE;
+            EssenceEntry entry = filteredEntries.get(entryIdx);
+            boolean isEmptyModeEntry = fusedItem != null && fusedItem.isCreativeEmptyBucketEntry(entry);
+            boolean isPoured = !isEmptyModeEntry && pouredIds.contains(entry.canonicalItemId());
+            boolean isFav = favoriteIds.contains(entry.canonicalItemId());
+            boolean isSelected = currentSelected != null && currentSelected.sameTarget(entry);
+            boolean isHovered = mouseX >= sx && mouseX < sx + SLOT_SIZE && mouseY >= sy && mouseY < sy + SLOT_SIZE;
 
-                drawVanillaSlot(guiGraphics, sx, sy, SLOT_SIZE, isSelected, isPoured);
+            if (isSelected) {
+                guiGraphics.fill(sx + 1, sy + 1, sx + SLOT_SIZE - 1, sy + SLOT_SIZE - 1, 0x7045B845);
+            }
 
-                ItemStack icon = entry.toDisplayStack(mc.level != null ? mc.level.registryAccess() : null);
-                if (!icon.isEmpty()) {
-                    guiGraphics.renderItem(icon, sx + 1, sy + 1);
-                }
+            ItemStack icon = entry.toDisplayStack(mc.level != null ? mc.level.registryAccess() : null);
+            if (!icon.isEmpty()) {
+                guiGraphics.renderItem(icon, sx + 1, sy + 1);
+            }
 
-                if (isPoured) {
-                    guiGraphics.pose().pushPose();
-                    guiGraphics.pose().translate(0, 0, 200);
-                    guiGraphics.fill(sx + 1, sy + 1, sx + SLOT_SIZE - 1, sy + SLOT_SIZE - 1, 0x99555555);
-                    guiGraphics.drawString(this.font, "✓", sx + 10, sy + 9, 0xFFE8FFE8, true);
-                    guiGraphics.pose().popPose();
-                }
+            if (isPoured) {
+                guiGraphics.pose().pushPose();
+                guiGraphics.pose().translate(0, 0, 200);
+                guiGraphics.fill(sx + 1, sy + 1, sx + SLOT_SIZE - 1, sy + SLOT_SIZE - 1, 0x90444444);
+                guiGraphics.drawString(this.font, "✓", sx + 10, sy + 9, 0xFFE8FFE8, true);
+                guiGraphics.pose().popPose();
+            }
 
-                if (isFav) {
-                    guiGraphics.pose().pushPose();
-                    guiGraphics.pose().translate(0, 0, 215);
-                    guiGraphics.drawString(this.font, "★", sx + 1, sy, 0xFFFFD700, true);
-                    guiGraphics.pose().popPose();
-                }
+            if (isFav) {
+                guiGraphics.pose().pushPose();
+                guiGraphics.pose().translate(0, 0, 215);
+                guiGraphics.drawString(this.font, "★", sx + 1, sy, 0xFFFFD700, true);
+                guiGraphics.pose().popPose();
+            }
 
-                if (isHovered) {
-                    guiGraphics.pose().pushPose();
-                    guiGraphics.pose().translate(0, 0, 250);
-                    guiGraphics.fill(sx + 1, sy + 1, sx + SLOT_SIZE - 1, sy + SLOT_SIZE - 1, 0x80FFFFFF);
-                    guiGraphics.pose().popPose();
-                    hoveredEntry = entry;
-                    hoveredPoured = isPoured;
-                    hoveredFav = isFav;
-                }
-            } else {
-                drawVanillaSlot(guiGraphics, sx, sy, SLOT_SIZE, false, false);
+            if (isHovered) {
+                guiGraphics.pose().pushPose();
+                guiGraphics.pose().translate(0, 0, 250);
+                guiGraphics.fill(sx + 1, sy + 1, sx + SLOT_SIZE - 1, sy + SLOT_SIZE - 1, 0x80FFFFFF);
+                guiGraphics.pose().popPose();
+                hoveredEntry = entry;
+                hoveredPoured = isPoured;
+                hoveredFav = isFav;
             }
         }
 
-        // 5. Vanilla Creative vertical scrollbar
+        // 5. Vanilla scrollbar thumb
         renderCreativeScrollbar(guiGraphics);
 
         if (filteredEntries.isEmpty()) {
@@ -758,7 +860,7 @@ public class FusedEssenceScreen extends Screen {
             guiGraphics.drawString(this.font, emptyText, gridLeft + (COLS * SLOT_SIZE - ew) / 2, gridTop + 40, 0xFF555555, false);
         }
 
-        // 6. Hovered tab tooltip
+        // 6. Hovered tab tooltip (top, bottom, and left sidebar!)
         List<Component> tabTooltip = getHoveredTabTooltip(mouseX, mouseY, bucketStack);
         if (tabTooltip != null) {
             guiGraphics.renderComponentTooltip(this.font, tabTooltip, mouseX, mouseY);
@@ -801,14 +903,36 @@ public class FusedEssenceScreen extends Screen {
     private List<Component> getHoveredTabTooltip(double mouseX, double mouseY, @Nullable ItemStack bucketStack) {
         int pageBase = tabPage * CATEGORY_TABS_PER_PAGE;
 
-        // Top row hitbox
+        // Left vertical sidebar hover
+        MainTab activeMain = getActiveMainTab();
+        if (activeMain != null && activeMain.hasSubTabs()
+                && mouseX >= leftPos - TAB_H && mouseX < leftPos) {
+            int subStart = subTabPage * SIDEBAR_VISIBLE;
+            for (int row = 0; row < SIDEBAR_VISIBLE; row++) {
+                int sIdx = subStart + row;
+                if (sIdx >= activeMain.subTabs().size()) break;
+                int ly = topPos + SIDEBAR_TOP_OFFSET + row * SIDEBAR_TAB_H;
+                if (mouseY >= ly && mouseY < ly + SIDEBAR_TAB_H) {
+                    CreativeCategory sub = activeMain.subTabs().get(sIdx);
+                    return List.of(sub.title());
+                }
+            }
+        }
+
+        // Top row hover
         if (mouseY >= topPos - TAB_H && mouseY < topPos) {
             for (int col = 0; col < LEFT_TABS_PER_ROW; col++) {
                 int idx = pageBase + col;
-                if (idx >= categoryTabs.size()) break;
+                if (idx >= mainTabs.size()) break;
                 int tx = leftPos + col * TAB_STRIDE;
                 if (mouseX >= tx && mouseX < tx + TAB_W) {
-                    return List.of(categoryTabs.get(idx).title());
+                    MainTab mt = mainTabs.get(idx);
+                    if (mt.hasSubTabs()) {
+                        return List.of(mt.title(),
+                                Component.translatable("screen.infinity_essence.fused.group_subtabs_hint", mt.subTabs().size())
+                                        .withStyle(ChatFormatting.GRAY));
+                    }
+                    return List.of(mt.title());
                 }
             }
             if (mouseX >= leftPos + RIGHT_TAB_0_X && mouseX < leftPos + RIGHT_TAB_0_X + TAB_W) {
@@ -818,19 +942,28 @@ public class FusedEssenceScreen extends Screen {
                 );
             }
             if (mouseX >= leftPos + RIGHT_TAB_1_X && mouseX < leftPos + RIGHT_TAB_1_X + TAB_W) {
-                return List.of(Component.translatable("itemGroup.search"));
+                return List.of(
+                        Component.translatable("itemGroup.search"),
+                        Component.translatable("screen.infinity_essence.fused.search_right_click_clear").withStyle(ChatFormatting.GRAY)
+                );
             }
         }
 
-        // Bottom row hitbox
+        // Bottom row hover
         int panelBottom = topPos + PANEL_H;
         if (mouseY >= panelBottom && mouseY < panelBottom + TAB_H) {
             for (int col = 0; col < LEFT_TABS_PER_ROW; col++) {
                 int idx = pageBase + LEFT_TABS_PER_ROW + col;
-                if (idx >= categoryTabs.size()) break;
+                if (idx >= mainTabs.size()) break;
                 int tx = leftPos + col * TAB_STRIDE;
                 if (mouseX >= tx && mouseX < tx + TAB_W) {
-                    return List.of(categoryTabs.get(idx).title());
+                    MainTab mt = mainTabs.get(idx);
+                    if (mt.hasSubTabs()) {
+                        return List.of(mt.title(),
+                                Component.translatable("screen.infinity_essence.fused.group_subtabs_hint", mt.subTabs().size())
+                                        .withStyle(ChatFormatting.GRAY));
+                    }
+                    return List.of(mt.title());
                 }
             }
             if (shouldShowOperatorTab(bucketStack)
@@ -846,6 +979,20 @@ public class FusedEssenceScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // Right-click on Search box => immediately clear query!
+        if (button == 1 && this.searchBox != null && this.searchBox.isVisible()
+                && mouseX >= leftPos + 80 && mouseX < leftPos + 172 && mouseY >= topPos + 4 && mouseY < topPos + 16) {
+            if (!this.searchBox.getValue().isEmpty()) {
+                this.searchBox.setValue("");
+                this.scrollRow = 0;
+                applyFilter();
+                playClick();
+            }
+            this.searchBox.setFocused(true);
+            this.setFocused(this.searchBox);
+            return true;
+        }
+
         if (this.searchBox != null && (!this.searchBox.isVisible() || !this.searchBox.isMouseOver(mouseX, mouseY))) {
             this.searchBox.setFocused(false);
         }
@@ -859,11 +1006,28 @@ public class FusedEssenceScreen extends Screen {
         ItemStack bucketStack = getBucketStack();
         int pageBase = tabPage * CATEGORY_TABS_PER_PAGE;
 
+        // Left vertical sidebar click
+        MainTab activeMain = getActiveMainTab();
+        if (button == 0 && activeMain != null && activeMain.hasSubTabs()
+                && mouseX >= leftPos - TAB_H && mouseX < leftPos) {
+            int subStart = subTabPage * SIDEBAR_VISIBLE;
+            for (int row = 0; row < SIDEBAR_VISIBLE; row++) {
+                int sIdx = subStart + row;
+                if (sIdx >= activeMain.subTabs().size()) break;
+                int ly = topPos + SIDEBAR_TOP_OFFSET + row * SIDEBAR_TAB_H;
+                if (mouseY >= ly && mouseY < ly + SIDEBAR_TAB_H) {
+                    selectSubTab(sIdx);
+                    playClick();
+                    return true;
+                }
+            }
+        }
+
         // Top tabs click
         if (button == 0 && mouseY >= topPos - TAB_H && mouseY < topPos) {
             for (int col = 0; col < LEFT_TABS_PER_ROW; col++) {
                 int idx = pageBase + col;
-                if (idx >= categoryTabs.size()) break;
+                if (idx >= mainTabs.size()) break;
                 int tx = leftPos + col * TAB_STRIDE;
                 if (mouseX >= tx && mouseX < tx + TAB_W) {
                     switchToTab(ActiveTabKind.CATEGORY, idx, false);
@@ -872,12 +1036,12 @@ public class FusedEssenceScreen extends Screen {
                 }
             }
             if (mouseX >= leftPos + RIGHT_TAB_0_X && mouseX < leftPos + RIGHT_TAB_0_X + TAB_W) {
-                switchToTab(ActiveTabKind.FAVORITES, activeCategoryIndex, false);
+                switchToTab(ActiveTabKind.FAVORITES, activeMainIndex, false);
                 playClick();
                 return true;
             }
             if (mouseX >= leftPos + RIGHT_TAB_1_X && mouseX < leftPos + RIGHT_TAB_1_X + TAB_W) {
-                switchToTab(ActiveTabKind.SEARCH, activeCategoryIndex, true);
+                switchToTab(ActiveTabKind.SEARCH, activeMainIndex, true);
                 playClick();
                 return true;
             }
@@ -888,7 +1052,7 @@ public class FusedEssenceScreen extends Screen {
         if (button == 0 && mouseY >= panelBottom && mouseY < panelBottom + TAB_H) {
             for (int col = 0; col < LEFT_TABS_PER_ROW; col++) {
                 int idx = pageBase + LEFT_TABS_PER_ROW + col;
-                if (idx >= categoryTabs.size()) break;
+                if (idx >= mainTabs.size()) break;
                 int tx = leftPos + col * TAB_STRIDE;
                 if (mouseX >= tx && mouseX < tx + TAB_W) {
                     switchToTab(ActiveTabKind.CATEGORY, idx, false);
@@ -898,12 +1062,11 @@ public class FusedEssenceScreen extends Screen {
             }
             if (shouldShowOperatorTab(bucketStack)
                     && mouseX >= leftPos + RIGHT_TAB_0_X && mouseX < leftPos + RIGHT_TAB_0_X + TAB_W) {
-                switchToTab(ActiveTabKind.OPERATOR, activeCategoryIndex, false);
+                switchToTab(ActiveTabKind.OPERATOR, activeMainIndex, false);
                 playClick();
                 return true;
             }
             if (mouseX >= leftPos + RIGHT_TAB_1_X && mouseX < leftPos + RIGHT_TAB_1_X + TAB_W) {
-                // Opens the genuine Survival Inventory screen (equivalent to pressing E in Survival, cannot switch back)
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.player != null) {
                     playClick();
@@ -913,7 +1076,7 @@ public class FusedEssenceScreen extends Screen {
             }
         }
 
-        // Grid slots click (left = select, right = toggle favorite)
+        // Grid slots click
         if (button == 0 || button == 1) {
             int startIdx = scrollRow * COLS;
             int endIdx = Math.min(filteredEntries.size(), startIdx + VISIBLE_SLOTS);
@@ -971,6 +1134,18 @@ public class FusedEssenceScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY != 0.0 && isOverLeftSidebar(mouseX, mouseY)) {
+            MainTab mt = getActiveMainTab();
+            if (mt != null && mt.subTabs().size() > SIDEBAR_VISIBLE) {
+                int maxSubPage = Math.max(0, (int) Math.ceil((double) mt.subTabs().size() / SIDEBAR_VISIBLE) - 1);
+                int nextPage = Mth.clamp(this.subTabPage + (scrollY > 0 ? -1 : 1), 0, maxSubPage);
+                if (nextPage != this.subTabPage) {
+                    this.subTabPage = nextPage;
+                    updateNavigationButtons();
+                }
+                return true;
+            }
+        }
         if (maxScrollRow > 0 && scrollY != 0.0) {
             int step = Screen.hasShiftDown() ? ROWS : 1;
             setScrollRow(this.scrollRow + (scrollY > 0 ? -step : step));

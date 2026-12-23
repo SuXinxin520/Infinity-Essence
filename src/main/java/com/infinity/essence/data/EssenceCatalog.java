@@ -105,6 +105,15 @@ public final class EssenceCatalog {
             Set<Item> items
     ) {}
 
+    public record TabGroup(
+            CreativeCategory primary,
+            List<CreativeCategory> subTabs
+    ) {
+        public boolean hasSubTabs() {
+            return subTabs.size() > 1;
+        }
+    }
+
     private static final Collator CHINA_COLLATOR = Collator.getInstance(Locale.CHINA);
 
     private static volatile Map<Item, Integer> creativeOrderCache = null;
@@ -161,15 +170,21 @@ public final class EssenceCatalog {
         int orderCounter = 0;
         CreativeModeTab ownTab = ModCreativeTabs.ESSENCE_TAB.isBound() ? ModCreativeTabs.ESSENCE_TAB.get() : null;
 
-        // Walk all creative tabs in official creative inventory order
+        // Walk official CreativeModeTabs.allTabs() first, then scan BuiltInRegistries.CREATIVE_MODE_TAB
+        // so addon tabs hidden by modpack tab-grouper mods are still discovered and grouped cleanly!
+        LinkedHashSet<CreativeModeTab> allCategoryTabs = new LinkedHashSet<>();
         for (CreativeModeTab tab : CreativeModeTabs.allTabs()) {
-            if (tab.getType() != CreativeModeTab.Type.CATEGORY) {
-                continue;
+            if (tab.getType() == CreativeModeTab.Type.CATEGORY && tab != ownTab) {
+                allCategoryTabs.add(tab);
             }
-            if (tab == ownTab) {
-                continue;
+        }
+        for (CreativeModeTab tab : BuiltInRegistries.CREATIVE_MODE_TAB) {
+            if (tab.getType() == CreativeModeTab.Type.CATEGORY && tab != ownTab) {
+                allCategoryTabs.add(tab);
             }
+        }
 
+        for (CreativeModeTab tab : allCategoryTabs) {
             ResourceKey<CreativeModeTab> tabKey = BuiltInRegistries.CREATIVE_MODE_TAB.getResourceKey(tab).orElse(null);
             boolean isOpTab = tabKey != null && tabKey.equals(CreativeModeTabs.OP_BLOCKS);
             boolean isSpawnEggTab = tabKey != null && tabKey.equals(CreativeModeTabs.SPAWN_EGGS);
@@ -374,6 +389,145 @@ public final class EssenceCatalog {
             }
         }
         return matched;
+    }
+
+    /**
+     * Groups matching Creative categories into main tabs (top/bottom bar) + sub/addon tabs (left vertical sidebar):
+     * - Vanilla (minecraft:) tabs stay standalone on the top/bottom bar.
+     * - Multi-tab mods and known/prefix-matched addon ecosystems fold cleanly into a single main tab with
+     *   all sub-tabs/addons accessible on the left vertical sidebar!
+     */
+    public static List<TabGroup> getGroupedCategoriesForEntries(List<EssenceEntry> entries,
+                                                                @Nullable HolderLookup.Provider registries) {
+        List<CreativeCategory> flat = getCategoriesForEntries(entries, registries);
+        if (flat.isEmpty()) {
+            return List.of();
+        }
+
+        // Collect all present modded namespaces for dynamic prefix-based addon detection
+        Set<String> presentModNamespaces = new HashSet<>();
+        for (CreativeCategory cat : flat) {
+            String ns = cat.id().getNamespace();
+            if (!"minecraft".equals(ns)) {
+                presentModNamespaces.add(ns);
+            }
+        }
+
+        List<TabGroup> result = new ArrayList<>();
+        Map<String, List<CreativeCategory>> familyBuckets = new java.util.LinkedHashMap<>();
+        Map<String, Integer> familyResultIndex = new HashMap<>();
+
+        for (CreativeCategory cat : flat) {
+            String ns = cat.id().getNamespace();
+            if ("minecraft".equals(ns)) {
+                result.add(new TabGroup(cat, List.of(cat)));
+                continue;
+            }
+
+            String family = resolveModFamilyKey(ns, presentModNamespaces);
+            List<CreativeCategory> groupList = familyBuckets.get(family);
+            if (groupList == null) {
+                groupList = new ArrayList<>();
+                groupList.add(cat);
+                familyBuckets.put(family, groupList);
+                familyResultIndex.put(family, result.size());
+                result.add(null); // placeholder filled below
+            } else {
+                groupList.add(cat);
+            }
+        }
+
+        for (Map.Entry<String, List<CreativeCategory>> e : familyBuckets.entrySet()) {
+            String family = e.getKey();
+            List<CreativeCategory> subs = e.getValue();
+            // Promote the core/root mod tab to index 0 so it serves as the main tab icon & title
+            int primaryIdx = findPrimaryTabIndex(family, subs);
+            if (primaryIdx > 0) {
+                CreativeCategory primary = subs.remove(primaryIdx);
+                subs.add(0, primary);
+            }
+            result.set(familyResultIndex.get(family), new TabGroup(subs.get(0), List.copyOf(subs)));
+        }
+        return result;
+    }
+
+    private static int findPrimaryTabIndex(String family, List<CreativeCategory> subs) {
+        for (int i = 0; i < subs.size(); i++) {
+            String ns = subs.get(i).id().getNamespace();
+            if (ns.equals(family)) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    private static String resolveModFamilyKey(String ns, Set<String> presentNamespaces) {
+        // 1. Well-known major mod + addon ecosystems
+        if (ns.equals("create") || ns.startsWith("create_") || ns.startsWith("create")
+                || ns.equals("railways") || ns.equals("flywheel") || ns.equals("copycats")
+                || ns.equals("bellsandwhistles") || ns.equals("interiors") || ns.equals("tfmg")
+                || ns.equals("sliceanddice") || ns.equals("design_decor")) {
+            return "create";
+        }
+        if (ns.equals("farmersdelight") || ns.contains("delight")
+                || ns.equals("brewinandchewin") || ns.equals("farm_and_charm")
+                || ns.equals("bountifulfares") || ns.equals("youkaisfeasts")
+                || ns.equals("youkaishomecoming") || ns.equals("crockpot")
+                || ns.equals("cookingforblockheads") || ns.equals("kaleidoscope_cookery")
+                || ns.equals("kaleidoscope_chinesefood") || ns.equals("kaleidoscope_tavern")
+                || ns.equals("kaleidoscope_world_liquor") || ns.equals("kaleidoscope_grilling")) {
+            return presentNamespaces.contains("farmersdelight") ? "farmersdelight" : "delight_family";
+        }
+        if (ns.equals("refinedstorage") || ns.startsWith("refinedstorage")
+                || ns.equals("rsrequestify") || ns.equals("rsinfinitybooster")
+                || ns.equals("extrastorage") || ns.equals("cabletiers") || ns.equals("rebornstorage")) {
+            return "refinedstorage";
+        }
+        if (ns.startsWith("sophisticated")) {
+            return presentNamespaces.contains("sophisticatedbackpacks") ? "sophisticatedbackpacks" : "sophisticated";
+        }
+        if (ns.startsWith("yuushya")) {
+            return "yuushya";
+        }
+        if (ns.equals("automobility") || ns.equals("riautomobility") || ns.equals("moremobility")) {
+            return "automobility";
+        }
+        if (ns.equals("vinery") || ns.equals("bakery") || ns.equals("brewery") || ns.equals("meadow")
+                || ns.equals("beachparty") || ns.equals("candlelight") || ns.equals("herbalbrews")
+                || ns.equals("bloomingnature") || ns.equals("camping") || ns.startsWith("letsdo")) {
+            return "letsdo_family";
+        }
+        if (ns.equals("ae2") || ns.startsWith("ae2") || ns.equals("appmek") || ns.equals("appbot")
+                || ns.equals("megacells") || ns.equals("expatternprovider") || ns.equals("extendedae")) {
+            return "ae2";
+        }
+        if (ns.equals("mekanism") || ns.startsWith("mekanism")) {
+            return "mekanism";
+        }
+        if (ns.startsWith("mcw")) {
+            return "mcw";
+        }
+        if (ns.startsWith("ftb")) {
+            return "ftb";
+        }
+        if (ns.startsWith("xaero")) {
+            return "xaero";
+        }
+        if (ns.startsWith("kaleidoscope")) {
+            return "kaleidoscope";
+        }
+
+        // 2. Dynamic prefix matching: if namespace B starts with "<A>_" where A is another present mod (len >= 4)
+        String bestParent = ns;
+        for (String candidate : presentNamespaces) {
+            if (!candidate.equals(ns) && candidate.length() >= 4
+                    && (ns.startsWith(candidate + "_") || ns.startsWith(candidate))) {
+                if (bestParent.equals(ns) || candidate.length() < bestParent.length()) {
+                    bestParent = candidate;
+                }
+            }
+        }
+        return bestParent;
     }
 
     public static int getCreativeOrderIndex(EssenceEntry entry, @Nullable HolderLookup.Provider registries) {
