@@ -311,9 +311,9 @@ public class EssenceFluidBlockEntity extends BlockEntity {
             return;
         }
 
-        BlockPos nePos = nwPos.offset(8, 0, 0);
-        BlockPos swPos = nwPos.offset(0, 0, 8);
-        BlockPos sePos = nwPos.offset(8, 0, 8);
+        BlockPos nePos = nwPos.offset(2, 0, 0);
+        BlockPos swPos = nwPos.offset(0, 0, 2);
+        BlockPos sePos = nwPos.offset(2, 0, 2);
 
         if (!isGrassBlockEssenceSource(level, nwPos)
                 || !isGrassBlockEssenceSource(level, nePos)
@@ -324,7 +324,7 @@ public class EssenceFluidBlockEntity extends BlockEntity {
 
         AABB basin = new AABB(
                 nwPos.getX(), nwPos.getY() - 1.0, nwPos.getZ(),
-                nwPos.getX() + 9.0, nwPos.getY() + 3.0, nwPos.getZ() + 9.0
+                nwPos.getX() + 3.0, nwPos.getY() + 3.0, nwPos.getZ() + 3.0
         );
         List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, basin,
                 e -> e.isAlive() && e.getAge() >= 15);
@@ -373,10 +373,10 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         }
         ultimateEntity.discard();
 
-        double cx = nwPos.getX() + 4.5;
+        double cx = nwPos.getX() + 1.5;
         double cy = nwPos.getY() + 0.5;
-        double cz = nwPos.getZ() + 4.5;
-        BlockPos centerBlock = nwPos.offset(4, 0, 4);
+        double cz = nwPos.getZ() + 1.5;
+        BlockPos centerBlock = nwPos.offset(1, 0, 1);
 
         // Visual-only sky lightning bolt (full strike + thunder without burning items or blocks)
         LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
@@ -391,13 +391,13 @@ public class EssenceFluidBlockEntity extends BlockEntity {
             double sx = corner.getX() + 0.5;
             double sy = corner.getY() + 0.65;
             double sz = corner.getZ() + 0.5;
-            for (int step = 0; step <= 20; step++) {
-                double t = step / 20.0;
+            for (int step = 0; step <= 14; step++) {
+                double t = step / 14.0;
                 double px = sx + (cx - sx) * t;
-                double py = sy + (cy + 0.55 - sy) * t + Math.sin(t * Math.PI) * 1.1;
+                double py = sy + (cy + 0.55 - sy) * t + Math.sin(t * Math.PI) * 0.75;
                 double pz = sz + (cz - sz) * t;
                 DustParticleOptions beamDust = new DustParticleOptions(EssenceVisuals.getParticleColor((float) t), 1.35f);
-                level.sendParticles(beamDust, px, py, pz, 2, 0.05, 0.05, 0.05, 0.01);
+                level.sendParticles(beamDust, px, py, pz, 2, 0.04, 0.04, 0.04, 0.01);
                 if (step % 2 == 0) {
                     level.sendParticles(ParticleTypes.END_ROD, px, py, pz, 1, 0.03, 0.03, 0.03, 0.01);
                 }
@@ -422,10 +422,10 @@ public class EssenceFluidBlockEntity extends BlockEntity {
             double cos = Math.cos(angle);
             double sin = Math.sin(angle);
             DustParticleOptions ringDust = new DustParticleOptions(EssenceVisuals.getParticleColor(i / 36.0f), 1.3f);
-            level.sendParticles(ringDust, cx + cos * 2.2, cy + 0.25, cz + sin * 2.2, 2, 0.06, 0.06, 0.06, 0.02);
-            level.sendParticles(ParticleTypes.END_ROD, cx + cos * 3.8, cy + 0.35, cz + sin * 3.8, 1, 0.05, 0.05, 0.05, 0.04);
+            level.sendParticles(ringDust, cx + cos * 1.6, cy + 0.25, cz + sin * 1.6, 2, 0.05, 0.05, 0.05, 0.02);
+            level.sendParticles(ParticleTypes.END_ROD, cx + cos * 2.8, cy + 0.35, cz + sin * 2.8, 1, 0.05, 0.05, 0.05, 0.04);
             if (i % 2 == 0) {
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx + cos * 3.0, cy + 0.3, cz + sin * 3.0, 2, 0.08, 0.1, 0.08, 0.08);
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx + cos * 2.2, cy + 0.3, cz + sin * 2.2, 2, 0.08, 0.1, 0.08, 0.08);
             }
         }
 
