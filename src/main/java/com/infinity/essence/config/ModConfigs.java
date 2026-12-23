@@ -399,12 +399,12 @@ public class ModConfigs {
                 );
 
         ENABLE_BLACKLIST = BUILDER
-                .comment("启用额外自定义黑名单（默认开启 true）：仅对「终极融合原液桶（创造）」之外的途径生效；注意内置原版黑名单与关键词禁用（creative / infinity / Ω）永久生效且无法移除")
+                .comment("启用额外自定义黑名单（默认开启 true）：仅对「终极融合原液桶（创造）」之外的途径生效；注意内置原版黑名单与关键词禁用（creative / infinity / Ω / ∞，不区分大小写与语言）永久生效且无法移除")
                 .translation("infinity_essence.configuration.enableBlacklist")
                 .define("enableBlacklist", true);
 
         BLACKLISTED_IDS = BUILDER
-                .comment("黑名单方块或物品 ID 列表（仅对除「终极融合原液桶（创造）」外的合成、刷取与融合界面生效；原有内置 14 项及含 creative / infinity / Ω 的物品已永久锁定无法移除，此处可继续追加额外黑名单）")
+                .comment("黑名单方块或物品 ID 列表（仅对除「终极融合原液桶（创造）」外的合成、刷取与融合界面生效；原有内置 14 项及含 creative / infinity / Ω / ∞（不区分大小写与语言）的物品已永久锁定无法移除，此处可继续追加额外黑名单）")
                 .translation("infinity_essence.configuration.blacklistedIds")
                 .defineListAllowEmpty(
                         "blacklistedIds",
@@ -428,7 +428,7 @@ public class ModConfigs {
                 );
 
         SURVIVAL_ULTIMATE_WHITELIST = BUILDER
-                .comment("【终极融合原液桶（生存）白名单】终极融合原液桶（生存）默认仅包含原版生存可获取物品；可在此添加额外的模组物品/方块 ID 加入其中（黑名单优先级永远高于白名单，任何命中内置黑名单、creative/infinity/Ω 或上方黑名单的物品均无法加入）")
+                .comment("【终极融合原液桶（生存）白名单】终极融合原液桶（生存）默认仅包含原版生存可获取物品；可在此添加额外的模组物品/方块 ID 加入其中（黑名单优先级永远高于白名单，任何命中内置黑名单、creative/infinity/Ω/∞ 或上方黑名单的物品均无法加入）")
                 .translation("infinity_essence.configuration.survivalUltimateWhitelist")
                 .defineListAllowEmpty(
                         "survivalUltimateWhitelist",
@@ -1274,15 +1274,37 @@ public class ModConfigs {
         return enableBlacklist && blacklistedIds.contains(id);
     }
 
+    private static final String[] IMMUTABLE_BLACKLIST_KEYWORDS = {
+            // Symbols (Omega / Ohm / Infinity)
+            "ω", "\u2126", "∞",
+            // English / Latin
+            "creative", "infinity", "infinite",
+            // Simplified & Traditional Chinese
+            "创造", "創造", "无尽", "無盡", "无限", "無限",
+            // Japanese
+            "クリエイティブ", "インフィニティ",
+            // Korean
+            "크리에이티브", "인피니티", "무한",
+            // Russian
+            "креатив", "творческ", "бесконечн",
+            // German / French / Spanish / Portuguese
+            "kreativ", "unendlich", "créatif", "infini", "creativo", "infinito"
+    };
+
     private static boolean containsBannedKeyword(@Nullable String raw) {
         if (raw == null || raw.isEmpty()) {
             return false;
         }
-        if (raw.indexOf('Ω') >= 0 || raw.indexOf('ω') >= 0) {
+        if (raw.indexOf('Ω') >= 0 || raw.indexOf('ω') >= 0 || raw.indexOf('\u2126') >= 0 || raw.indexOf('∞') >= 0) {
             return true;
         }
         String lower = raw.toLowerCase(java.util.Locale.ROOT);
-        return lower.contains("creative") || lower.contains("infinity");
+        for (String kw : IMMUTABLE_BLACKLIST_KEYWORDS) {
+            if (lower.contains(kw)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean matchesImmutableBlacklistKeyword(ResourceLocation id) {

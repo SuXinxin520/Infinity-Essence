@@ -196,9 +196,9 @@
   "infinity_essence.configuration.preserveNonBlockNbt": "Data - Preserve Non-Block NBT (Global)",
   "infinity_essence.configuration.preserveNbtWhitelist": "Data - Preserve NBT Whitelist",
   "infinity_essence.configuration.enableBlacklist": "Blacklist - Enable Custom Blacklist",
-  "infinity_essence.configuration.enableBlacklist.tooltip": "Controls the additional custom blacklist below (applies everywhere except the Ultimate Fused Essence Bucket (Creative)). Built-in blacklist entries and creative / infinity / Ω bans are permanent and cannot be removed.",
+  "infinity_essence.configuration.enableBlacklist.tooltip": "Controls the additional custom blacklist below (applies everywhere except the Ultimate Fused Essence Bucket (Creative)). Built-in blacklist entries and case/language-insensitive creative / infinity / Ω / ∞ bans are permanent and cannot be removed.",
   "infinity_essence.configuration.blacklistedIds": "Blacklist - Blacklisted IDs",
-  "infinity_essence.configuration.blacklistedIds.tooltip": "Block or item IDs blocked from binding, farming, and Survival/Fused screens. The original 14 built-in entries plus items matching creative / infinity / Ω are permanently locked; Ultimate Fused Essence Bucket (Creative) is unaffected.",
+  "infinity_essence.configuration.blacklistedIds.tooltip": "Block or item IDs blocked from binding, farming, and Survival/Fused screens. The original 14 built-in entries plus items matching creative / infinity / Ω / ∞ (case- & language-insensitive) are permanently locked; Ultimate Fused Essence Bucket (Creative) is unaffected.",
   "infinity_essence.configuration.survivalUltimateWhitelist": "Whitelist - Ultimate Fused Bucket (Survival)",
   "infinity_essence.configuration.survivalUltimateWhitelist.tooltip": "Ultimate Fused Essence Bucket (Survival) includes vanilla survival-obtainable items by default; add modded item/block IDs here to include them. Blacklist always overrides whitelist.",
 
