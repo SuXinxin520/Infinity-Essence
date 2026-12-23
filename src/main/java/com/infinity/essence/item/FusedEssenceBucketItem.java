@@ -1,6 +1,7 @@
 package com.infinity.essence.item;
 
 import com.infinity.essence.block.EssenceFluidBlockEntity;
+import com.infinity.essence.block.EssenceLiquidBlock;
 import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.data.EssenceCatalog;
 import com.infinity.essence.data.EssenceCatalog.SortMode;
@@ -382,15 +383,24 @@ public class FusedEssenceBucketItem extends BucketItem {
                 || canBlockContainFluid(level, hitPos, clickedState)) ? hitPos : offsetPos;
 
         EssenceFluid.PendingBoundData prev = EssenceFluid.PENDING_BOUND_DATA.get();
+        EssenceLiquidBlock.SWAPPED_OUT_BUCKET.remove();
         boolean placed;
+        ItemStack swappedOut = ItemStack.EMPTY;
         try {
             EssenceFluid.PENDING_BOUND_DATA.set(new EssenceFluid.PendingBoundData(
                     selected.blockIdOrNull(), selected.itemIdOrNull(), selected.extraNbtOrNull()));
             placed = super.emptyContents(player, level, targetPos, hitResult, stack);
-            if (placed && level.getBlockEntity(targetPos) instanceof EssenceFluidBlockEntity be && !be.hasBoundTarget()) {
-                be.setBoundData(selected.blockIdOrNull(), selected.itemIdOrNull(), selected.extraNbtOrNull());
+            if (placed) {
+                ItemStack captured = EssenceLiquidBlock.SWAPPED_OUT_BUCKET.get();
+                if (captured != null && !captured.isEmpty()) {
+                    swappedOut = captured;
+                }
+                if (level.getBlockEntity(targetPos) instanceof EssenceFluidBlockEntity be && !be.hasBoundTarget()) {
+                    be.setBoundData(selected.blockIdOrNull(), selected.itemIdOrNull(), selected.extraNbtOrNull());
+                }
             }
         } finally {
+            EssenceLiquidBlock.SWAPPED_OUT_BUCKET.remove();
             if (prev != null) {
                 EssenceFluid.PENDING_BOUND_DATA.set(prev);
             } else {
@@ -404,6 +414,12 @@ public class FusedEssenceBucketItem extends BucketItem {
 
         if (!level.isClientSide) {
             markPoured(stack, selected);
+
+            if (!swappedOut.isEmpty() && !player.getAbilities().instabuild) {
+                if (!player.getInventory().add(swappedOut)) {
+                    player.drop(swappedOut, false);
+                }
+            }
 
             if (tier == Tier.ULTIMATE_CREATIVE) {
                 if (ModConfigs.fusedPourMode == ModConfigs.FusedPourMode.AUTO_NEXT) {

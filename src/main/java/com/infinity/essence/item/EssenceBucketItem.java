@@ -142,7 +142,20 @@ public class EssenceBucketItem extends BucketItem {
                 return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
             }
         }
-        return super.use(level, player, hand);
+        EssenceLiquidBlock.SWAPPED_OUT_BUCKET.remove();
+        try {
+            InteractionResultHolder<ItemStack> result = super.use(level, player, hand);
+            if (result.getResult().consumesAction()) {
+                ItemStack swappedOut = EssenceLiquidBlock.SWAPPED_OUT_BUCKET.get();
+                if (swappedOut != null && !swappedOut.isEmpty() && !player.getAbilities().instabuild
+                        && result.getObject().is(Items.BUCKET)) {
+                    return InteractionResultHolder.sidedSuccess(swappedOut, level.isClientSide);
+                }
+            }
+            return result;
+        } finally {
+            EssenceLiquidBlock.SWAPPED_OUT_BUCKET.remove();
+        }
     }
 
     @Override

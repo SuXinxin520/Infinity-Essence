@@ -190,8 +190,8 @@
 
   "infinity_essence.configuration.fluid": "3. 原液流速与生成机制",
   "infinity_essence.configuration.protectSourceFromWater": "源头接触水保护",
-  "infinity_essence.configuration.allowReplaceEssenceSource": "允许替换已放置的原液源头",
-  "infinity_essence.configuration.allowReplaceEssenceSource.tooltip": "关闭（默认）时对已放置的原液源头倒出原液不做任何反应，防止吞原液；开启后可直接替换为新原液。",
+  "infinity_essence.configuration.sourcePlacementMode": "对已放置源头倒出原液行为",
+  "infinity_essence.configuration.sourcePlacementMode.tooltip": "NONE = 禁止放置，不做任何反应（默认）；SWAP = 与原源头双向交换原液（零损耗）；REPLACE = 直接覆盖旧源头（不返还旧原液）。",
   "infinity_essence.configuration.enableVanillaWaterloggableSupport": "支持原版含水方块（含原液）",
   "infinity_essence.configuration.overworldFlowTickDelay": "普通维度流速（游戏刻）",
   "infinity_essence.configuration.netherFlowTickDelay": "炎热维度流速（游戏刻）",

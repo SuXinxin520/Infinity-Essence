@@ -89,6 +89,18 @@ public class ModConfigs {
         AUTO_ON_CONTACT
     }
 
+    /**
+     * 对已放置的原液源头（含含原液方块）再次使用原液桶时的处理方式：
+     * - NONE:    禁止放置，不做任何反应，防止之前的原液被误吞（默认）
+     * - SWAP:    与原源头双向交换原液（普通桶直接互换手中原液桶；融合桶替换源头并将旧原液桶返还到背包，零损耗）
+     * - REPLACE: 直接用新原液覆盖旧源头（不返还旧原液，手里正常变空桶）
+     */
+    public enum SourcePlacementMode {
+        NONE,
+        SWAP,
+        REPLACE
+    }
+
     private static volatile ModConfig loadedModConfig;
     private static volatile Runnable clientVisualRefreshCallback;
 
@@ -130,7 +142,7 @@ public class ModConfigs {
 
     // ==================== 3. 原液流体与生成机制 ====================
     private static final ForgeConfigSpec.BooleanValue PROTECT_SOURCE_FROM_WATER;
-    private static final ForgeConfigSpec.BooleanValue ALLOW_REPLACE_ESSENCE_SOURCE;
+    private static final ForgeConfigSpec.EnumValue<SourcePlacementMode> SOURCE_PLACEMENT_MODE;
     private static final ForgeConfigSpec.BooleanValue ENABLE_VANILLA_WATERLOGGABLE_SUPPORT;
     private static final ForgeConfigSpec.IntValue OVERWORLD_FLOW_TICK_DELAY;
     private static final ForgeConfigSpec.IntValue NETHER_FLOW_TICK_DELAY;
@@ -412,10 +424,10 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.protectSourceFromWater")
                 .define("protectSourceFromWater", true);
 
-        ALLOW_REPLACE_ESSENCE_SOURCE = BUILDER
-                .comment("允许覆盖替换已放置的原液源头（默认关闭 false）：关闭时对已放置的原液源头（含含原液方块）倒出原液不做任何反应，防止之前的原液被误吞；开启后可直接替换为新原液")
-                .translation("infinity_essence.configuration.allowReplaceEssenceSource")
-                .define("allowReplaceEssenceSource", false);
+        SOURCE_PLACEMENT_MODE = BUILDER
+                .comment("对已放置的原液源头（含含原液方块）再次倒出原液时的处理方式：NONE = 不做任何反应，防误吞（默认）；SWAP = 双向交换原液（普通桶直接互换，融合桶替换源头并将旧原液桶返还背包，零损耗）；REPLACE = 直接覆盖旧源头（不返还旧原液）")
+                .translation("infinity_essence.configuration.sourcePlacementMode")
+                .defineEnum("sourcePlacementMode", SourcePlacementMode.NONE);
 
         ENABLE_VANILLA_WATERLOGGABLE_SUPPORT = BUILDER
                 .comment("原版含水方块支持（默认开启 true）：允许手持原液桶将原液直接倒入原版可含水方块内部（如台阶、楼梯、活板门、栅栏、树叶、箱子等），保留发光、流动、灌溉/加速/磁吸/传送/恢复等全部效果，并可随时用空桶或空融合桶盛回")
@@ -867,7 +879,7 @@ public class ModConfigs {
     public static Set<ResourceLocation> blacklistedIds = new HashSet<>();
 
     public static boolean protectSourceFromWater = true;
-    public static boolean allowReplaceEssenceSource = false;
+    public static SourcePlacementMode sourcePlacementMode = SourcePlacementMode.NONE;
     public static boolean enableVanillaWaterloggableSupport = true;
     public static int overworldFlowTickDelay = 30;
     public static int netherFlowTickDelay = 10;
@@ -985,7 +997,7 @@ public class ModConfigs {
         blacklistedIds = parseIdList(BLACKLISTED_IDS.get());
 
         protectSourceFromWater = PROTECT_SOURCE_FROM_WATER.get();
-        allowReplaceEssenceSource = ALLOW_REPLACE_ESSENCE_SOURCE.get();
+        sourcePlacementMode = SOURCE_PLACEMENT_MODE.get();
         enableVanillaWaterloggableSupport = ENABLE_VANILLA_WATERLOGGABLE_SUPPORT.get();
         overworldFlowTickDelay = Math.max(1, OVERWORLD_FLOW_TICK_DELAY.get());
         netherFlowTickDelay = Math.max(1, NETHER_FLOW_TICK_DELAY.get());

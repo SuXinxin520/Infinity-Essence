@@ -870,23 +870,50 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
         ENDER_WARP_COOLDOWN_UNTIL.clear();
     }
 
-    public static boolean replaceSourceAt(@Nullable Player player, Level level, BlockPos pos) {
+    public static final ThreadLocal<ItemStack> SWAPPED_OUT_BUCKET = new ThreadLocal<>();
+
+    public static boolean replaceSourceAt(@Nullable Player player, Level level, BlockPos pos, boolean captureOldForSwap) {
         BlockState state = level.getBlockState(pos);
         if (!state.is(ModBlocks.ESSENCE_FLUID_BLOCK.get())
                 || !state.hasProperty(LEVEL)
                 || state.getValue(LEVEL) != 0) {
             return false;
         }
+        ResourceLocation oldBlockId = null;
+        ResourceLocation oldItemId = null;
+        CompoundTag oldExtraNbt = null;
+        boolean wasEnderPearl = false;
+        if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
+            oldBlockId = be.getBoundBlockId();
+            oldItemId = be.getBoundItemId();
+            oldExtraNbt = be.getBoundExtraNbt();
+            wasEnderPearl = be.isEnderPearlEssence();
+        }
+
+        EssenceFluid.PendingBoundData pending = EssenceFluid.PENDING_BOUND_DATA.get();
+        ResourceLocation newBlockId = (pending != null) ? pending.blockId() : null;
+        ResourceLocation newItemId = (pending != null) ? pending.itemId() : null;
+        CompoundTag newExtraNbt = (pending != null) ? pending.extraNbt() : null;
+
+        if (Objects.equals(oldBlockId, newBlockId)
+                && Objects.equals(oldItemId, newItemId)
+                && Objects.equals(oldExtraNbt, newExtraNbt)) {
+            return false;
+        }
+
+        if (captureOldForSwap && player != null) {
+            ItemStack oldBucket;
+            if (oldBlockId != null) {
+                oldBucket = EssenceBucketItem.createBoundBlockBucket(oldBlockId, oldExtraNbt);
+            } else if (oldItemId != null) {
+                oldBucket = EssenceBucketItem.createBoundItemBucket(oldItemId, oldExtraNbt);
+            } else {
+                oldBucket = EssenceBucketItem.createUnboundFallback();
+            }
+            SWAPPED_OUT_BUCKET.set(oldBucket);
+        }
+
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
-            ResourceLocation oldBlockId = be.getBoundBlockId();
-            ResourceLocation oldItemId = be.getBoundItemId();
-            boolean wasEnderPearl = be.isEnderPearlEssence();
-
-            EssenceFluid.PendingBoundData pending = EssenceFluid.PENDING_BOUND_DATA.get();
-            ResourceLocation newBlockId = (pending != null) ? pending.blockId() : null;
-            ResourceLocation newItemId = (pending != null) ? pending.itemId() : null;
-            CompoundTag newExtraNbt = (pending != null) ? pending.extraNbt() : null;
-
             boolean willBeEnderPearl = newBlockId == null && EssenceFluidBlockEntity.ENDER_PEARL_ID.equals(newItemId);
             if (wasEnderPearl && !willBeEnderPearl && level instanceof ServerLevel sl) {
                 EssenceWaypointData.get(sl.getServer()).removeAt(sl.dimension().location(), pos);

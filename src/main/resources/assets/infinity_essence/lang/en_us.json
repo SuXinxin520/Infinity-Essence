@@ -190,8 +190,8 @@
 
   "infinity_essence.configuration.fluid": "3. Fluid Speed & Generation",
   "infinity_essence.configuration.protectSourceFromWater": "Protect Source From Water",
-  "infinity_essence.configuration.allowReplaceEssenceSource": "Allow Replacing Placed Essence Source",
-  "infinity_essence.configuration.allowReplaceEssenceSource.tooltip": "When false (default), pouring onto an existing Essence source does nothing so your previous Essence is never swallowed. Enable to replace it with the new Essence.",
+  "infinity_essence.configuration.sourcePlacementMode": "Pour Onto Existing Source Mode",
+  "infinity_essence.configuration.sourcePlacementMode.tooltip": "NONE = do nothing (default); SWAP = swap Essence between bucket and placed source (zero loss); REPLACE = overwrite placed source directly.",
   "infinity_essence.configuration.enableVanillaWaterloggableSupport": "Vanilla Waterloggable Block Support",
   "infinity_essence.configuration.overworldFlowTickDelay": "Overworld Flow Tick Delay",
   "infinity_essence.configuration.netherFlowTickDelay": "Nether Flow Tick Delay",

@@ -298,18 +298,30 @@ public final class EssenceLogManager {
         return true;
     }
 
-    public static boolean replaceFromBucket(@Nullable Player player, Level level, BlockPos pos, BlockState state) {
-        if (!EssenceLogHelper.canStayEssenceLogged(state) || !isEssenceLogged(level, pos)) {
+    public static boolean replaceFromBucket(@Nullable Player player, Level level, BlockPos pos,
+                                            BlockState state, boolean captureOldForSwap) {
+        if (!EssenceLogHelper.canStayEssenceLogged(state)) {
             return false;
         }
         EssenceLogEntry existing = getEntry(level, pos);
+        if (existing == null) {
+            return false;
+        }
         EssenceFluid.PendingBoundData pending = EssenceFluid.PENDING_BOUND_DATA.get();
         EssenceLogEntry entry = (pending != null && pending.hasTarget())
                 ? EssenceLogEntry.of(pending.blockId(), pending.itemId(), pending.extraNbt())
                 : EssenceLogEntry.UNBOUND;
 
+        if (existing.equals(entry)) {
+            return false;
+        }
+
+        if (captureOldForSwap && player != null) {
+            EssenceLiquidBlock.SWAPPED_OUT_BUCKET.set(existing.toBucketStack());
+        }
+
         if (level instanceof ServerLevel sl) {
-            if (existing != null && existing.isEnderPearlEssence() && !entry.isEnderPearlEssence()) {
+            if (existing.isEnderPearlEssence() && !entry.isEnderPearlEssence()) {
                 EssenceWaypointData.get(sl.getServer()).removeAt(sl.dimension().location(), pos);
             }
             clearClockCache(sl, pos);
