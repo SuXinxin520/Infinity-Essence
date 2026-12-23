@@ -416,6 +416,10 @@ public final class EssenceLogManager {
                     default -> {}
                 }
 
+                if (EssenceFluidBlockEntity.GRASS_BLOCK_ID.equals(entry.boundBlockId())) {
+                    EssenceFluidBlockEntity.tickGrassCornerCheck(level, pos);
+                }
+
                 // 2. Hostile mob execution inside Essence-logged blocks (lightweight staggered check)
                 if (ModConfigs.enableHostileExecution && Math.floorMod(now + pos.asLong(), 4) == 0) {
                     List<LivingEntity> hostiles = level.getEntitiesOfClass(

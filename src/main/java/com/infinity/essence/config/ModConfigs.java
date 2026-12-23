@@ -637,9 +637,9 @@ public class ModConfigs {
                 .defineEnum("fusedPourMode", FusedPourMode.EMPTY_VESSEL);
 
         ULTIMATE_MIN_ENTRIES_PER_BUCKET = BUILDER
-                .comment("合成「终极融合原液桶」时，四周 8 个融合原液桶中每个桶至少需要融合的物品种类数（默认 9，范围 2~1024，且 8 个桶内所有物品不能重复）")
+                .comment("合成「终极融合原液桶」时，四周 8 个桶中每个桶至少需要包含的物品种类数（默认 9，范围 1~1024；设为 1 时无需融合桶，直接放 8 个不相同的已绑定原液桶即可合成）")
                 .translation("infinity_essence.configuration.ultimateMinEntriesPerBucket")
-                .defineInRange("ultimateMinEntriesPerBucket", 9, 2, 1024);
+                .defineInRange("ultimateMinEntriesPerBucket", 9, 1, 1024);
 
         ULTIMATE_CENTER_ITEM = BUILDER
                 .comment("合成「终极融合原液桶」时工作台正中心所需的催化物品 ID（默认 \"minecraft:nether_star\"，支持任意模组物品 ID 或以 # 开头的物品标签如 \"#c:nether_stars\"）")
@@ -1094,7 +1094,7 @@ public class ModConfigs {
         hostileDropMultiplier = Math.max(0, Math.min(256, HOSTILE_DROP_MULTIPLIER.get()));
 
         fusedPourMode = FUSED_POUR_MODE.get();
-        ultimateMinEntriesPerBucket = Math.max(2, Math.min(1024, ULTIMATE_MIN_ENTRIES_PER_BUCKET.get()));
+        ultimateMinEntriesPerBucket = Math.max(1, Math.min(1024, ULTIMATE_MIN_ENTRIES_PER_BUCKET.get()));
         parseUltimateCenterItem(ULTIMATE_CENTER_ITEM.get());
 
         colorTheme = COLOR_THEME.get();

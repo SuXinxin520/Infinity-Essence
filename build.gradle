@@ -5,7 +5,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.148'
 }
 
-version = '2.5.7'
+version = '2.5.8'
 group = 'com.infinity.essence'
 
 base {

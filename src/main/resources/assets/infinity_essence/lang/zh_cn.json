@@ -238,8 +238,8 @@
 
   "infinity_essence.configuration.fused": "6. 融合原液桶设置",
   "infinity_essence.configuration.fusedPourMode": "融合桶倒出后行为",
-  "infinity_essence.configuration.ultimateMinEntriesPerBucket": "终极融合桶单桶最少融合数（2~1024）",
-  "infinity_essence.configuration.ultimateMinEntriesPerBucket.tooltip": "合成「终极融合原液桶」时，四周 8 个融合原液桶各自至少需要包含的不同原液数量（默认 9，范围 2~1024，且 8 个桶内物品不可重复）。",
+  "infinity_essence.configuration.ultimateMinEntriesPerBucket": "终极融合桶单桶最少融合数（1~1024）",
+  "infinity_essence.configuration.ultimateMinEntriesPerBucket.tooltip": "合成「终极融合原液桶」时，四周 8 个桶各自至少需要包含的不同原液数量（默认 9，范围 1~1024；设为 1 时无需融合桶，直接放 8 个不相同的已绑定原液桶即可合成）。",
   "infinity_essence.configuration.ultimateCenterItem": "终极融合桶中心催化物品",
   "infinity_essence.configuration.ultimateCenterItem.tooltip": "合成「终极融合原液桶」时 3×3 工作台正中心放置的物品 ID（默认 minecraft:nether_star），支持任意模组物品 ID 或 #命名空间:标签。",
 

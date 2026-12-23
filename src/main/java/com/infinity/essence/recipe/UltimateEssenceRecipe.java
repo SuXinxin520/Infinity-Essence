@@ -2,10 +2,13 @@ package com.infinity.essence.recipe;
 
 import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.data.EssenceEntry;
+import com.infinity.essence.item.EssenceBucketItem;
 import com.infinity.essence.item.FusedEssenceBucketItem;
 import com.infinity.essence.registry.ModItems;
 import com.infinity.essence.registry.ModRecipeSerializers;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -20,7 +23,8 @@ import java.util.Set;
 /**
  * Shaped 3x3 Survival Ultimate Fused Essence Bucket recipe:
  * - Center slot (1, 1): configurable catalyst item/tag (default minecraft:nether_star).
- * - Surrounding 8 slots: 8 normal Fused Essence Buckets, each containing >= ultimateMinEntriesPerBucket
+ * - Surrounding 8 slots: 8 Fused Essence Buckets (or single bound Essence Buckets when
+ *   ultimateMinEntriesPerBucket == 1), each containing >= ultimateMinEntriesPerBucket
  *   distinct non-blacklisted entries (default 9), with ZERO duplicates across all 8 buckets!
  */
 public class UltimateEssenceRecipe extends CustomRecipe {
@@ -35,7 +39,7 @@ public class UltimateEssenceRecipe extends CustomRecipe {
             return false;
         }
 
-        int minPerBucket = Math.max(2, ModConfigs.ultimateMinEntriesPerBucket);
+        int minPerBucket = Math.max(1, ModConfigs.ultimateMinEntriesPerBucket);
         Set<String> seenKeys = new HashSet<>();
 
         for (int row = 0; row < 3; row++) {
@@ -52,29 +56,52 @@ public class UltimateEssenceRecipe extends CustomRecipe {
                     continue;
                 }
 
-                if (!(stack.getItem() instanceof FusedEssenceBucketItem fused)
-                        || fused.getTier() != FusedEssenceBucketItem.Tier.FUSED) {
-                    return false;
-                }
-
-                List<EssenceEntry> entries = FusedEssenceBucketItem.getRawStoredEntries(stack);
-                int validInBucket = 0;
-                for (EssenceEntry entry : entries) {
-                    if (isBlacklisted(entry)) {
-                        continue;
+                if (stack.getItem() instanceof FusedEssenceBucketItem fused
+                        && fused.getTier() == FusedEssenceBucketItem.Tier.FUSED) {
+                    List<EssenceEntry> entries = FusedEssenceBucketItem.getRawStoredEntries(stack);
+                    int validInBucket = 0;
+                    for (EssenceEntry entry : entries) {
+                        if (isBlacklisted(entry)) {
+                            continue;
+                        }
+                        if (!seenKeys.add(entry.dedupKey())) {
+                            return false;
+                        }
+                        validInBucket++;
+                    }
+                    if (validInBucket < minPerBucket) {
+                        return false;
+                    }
+                } else if (minPerBucket == 1
+                        && stack.getItem() instanceof EssenceBucketItem
+                        && EssenceBucketItem.hasBoundTarget(stack)) {
+                    EssenceEntry entry = toEntry(stack);
+                    if (entry == null || isBlacklisted(entry)) {
+                        return false;
                     }
                     if (!seenKeys.add(entry.dedupKey())) {
                         return false;
                     }
-                    validInBucket++;
-                }
-                if (validInBucket < minPerBucket) {
+                } else {
                     return false;
                 }
             }
         }
 
         return true;
+    }
+
+    private static EssenceEntry toEntry(ItemStack stack) {
+        ResourceLocation blockId = EssenceBucketItem.getBoundBlockId(stack);
+        CompoundTag nbt = EssenceBucketItem.getBoundExtraNbt(stack);
+        if (blockId != null) {
+            return EssenceEntry.ofBlock(blockId, nbt);
+        }
+        ResourceLocation itemId = EssenceBucketItem.getBoundItemId(stack);
+        if (itemId != null) {
+            return EssenceEntry.ofItem(itemId, nbt);
+        }
+        return null;
     }
 
     private static boolean isBlacklisted(EssenceEntry entry) {

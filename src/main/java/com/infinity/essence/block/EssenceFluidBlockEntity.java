@@ -2,10 +2,17 @@ package com.infinity.essence.block;
 
 import com.infinity.essence.InfinityEssenceMod;
 import com.infinity.essence.config.ModConfigs;
+import com.infinity.essence.data.EssenceEntry;
 import com.infinity.essence.data.EssenceWaypointData;
+import com.infinity.essence.fluidlog.EssenceLogEntry;
+import com.infinity.essence.fluidlog.EssenceLogManager;
+import com.infinity.essence.item.FusedEssenceBucketItem;
 import com.infinity.essence.registry.ModBlockEntities;
+import com.infinity.essence.registry.ModItems;
+import com.infinity.essence.util.EssenceVisuals;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -14,13 +21,20 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.FireBlock;
@@ -48,6 +62,8 @@ public class EssenceFluidBlockEntity extends BlockEntity {
     public static final ResourceLocation GOLDEN_APPLE_ID = ResourceLocation.withDefaultNamespace("golden_apple");
     public static final ResourceLocation ENCHANTED_GOLDEN_APPLE_ID = ResourceLocation.withDefaultNamespace("enchanted_golden_apple");
     public static final ResourceLocation ENCHANTED_BOOK_ID = ResourceLocation.withDefaultNamespace("enchanted_book");
+    public static final ResourceLocation GRASS_BLOCK_ID = ResourceLocation.withDefaultNamespace("grass_block");
+    private static final ResourceLocation NETHER_STAR_ID = ResourceLocation.withDefaultNamespace("nether_star");
 
     private static final String TAG_BOUND_BLOCK = "BoundBlock";
     private static final String TAG_BOUND_ITEM = "BoundItem";
@@ -220,11 +236,19 @@ public class EssenceFluidBlockEntity extends BlockEntity {
     // ==================== Special Source Block Ticking (Bone Meal & Clock) ====================
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, EssenceFluidBlockEntity be) {
-        if (be.specialType == SpecialType.NONE || !(level instanceof ServerLevel serverLevel)) {
+        if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
         // Special aura effects ONLY emit from source blocks (LEVEL == 0)
         if (!state.hasProperty(LiquidBlock.LEVEL) || state.getValue(LiquidBlock.LEVEL) != 0) {
+            return;
+        }
+
+        if (GRASS_BLOCK_ID.equals(be.boundBlockId)) {
+            tickGrassCornerCheck(serverLevel, pos);
+        }
+
+        if (be.specialType == SpecialType.NONE) {
             return;
         }
 
@@ -279,6 +303,164 @@ public class EssenceFluidBlockEntity extends BlockEntity {
             level.sendParticles(ParticleTypes.REVERSE_PORTAL,
                     sourcePos.getX() + 0.5, sourcePos.getY() + 0.95, sourcePos.getZ() + 0.5,
                     2, 0.35, 0.15, 0.35, 0.02);
+        }
+    }
+
+    public static void tickGrassCornerCheck(ServerLevel level, BlockPos nwPos) {
+        if (Math.floorMod(level.getGameTime() + nwPos.asLong(), 10) != 0) {
+            return;
+        }
+
+        BlockPos nePos = nwPos.offset(8, 0, 0);
+        BlockPos swPos = nwPos.offset(0, 0, 8);
+        BlockPos sePos = nwPos.offset(8, 0, 8);
+
+        if (!isGrassBlockEssenceSource(level, nwPos)
+                || !isGrassBlockEssenceSource(level, nePos)
+                || !isGrassBlockEssenceSource(level, swPos)
+                || !isGrassBlockEssenceSource(level, sePos)) {
+            return;
+        }
+
+        AABB basin = new AABB(
+                nwPos.getX(), nwPos.getY() - 1.0, nwPos.getZ(),
+                nwPos.getX() + 9.0, nwPos.getY() + 3.0, nwPos.getZ() + 9.0
+        );
+        List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, basin,
+                e -> e.isAlive() && e.getAge() >= 15);
+        if (items.size() < 2) {
+            return;
+        }
+
+        ItemEntity grassEntity = null;
+        ItemEntity ultimateEntity = null;
+
+        for (ItemEntity entity : items) {
+            ItemStack stack = entity.getItem();
+            if (stack.isEmpty()) continue;
+
+            if (grassEntity == null && stack.is(Items.GRASS_BLOCK)) {
+                grassEntity = entity;
+            } else if (ultimateEntity == null && stack.is(ModItems.ULTIMATE_ESSENCE_BUCKET.get())
+                    && stack.getItem() instanceof FusedEssenceBucketItem fused
+                    && !FusedEssenceBucketItem.isEmptyVessel(stack)
+                    && FusedEssenceBucketItem.getPouredIds(stack).isEmpty()) {
+                EssenceEntry selected = fused.getSelectedEntry(stack, level.registryAccess());
+                if (selected != null && !selected.isBlock() && NETHER_STAR_ID.equals(selected.id())) {
+                    ultimateEntity = entity;
+                }
+            }
+        }
+
+        if (grassEntity == null || ultimateEntity == null) {
+            return;
+        }
+
+        // Consume all 4 corner Grass Block Essence sources
+        BlockPos[] corners = { nwPos, nePos, swPos, sePos };
+        for (BlockPos corner : corners) {
+            clearEssenceSourceAt(level, corner);
+        }
+
+        // Consume 1 Grass Block and the unused Survival Ultimate Fused Essence Bucket
+        ItemStack grassStack = grassEntity.getItem();
+        if (grassStack.getCount() <= 1) {
+            grassEntity.discard();
+        } else {
+            ItemStack remaining = grassStack.copy();
+            remaining.shrink(1);
+            grassEntity.setItem(remaining);
+        }
+        ultimateEntity.discard();
+
+        double cx = nwPos.getX() + 4.5;
+        double cy = nwPos.getY() + 0.5;
+        double cz = nwPos.getZ() + 4.5;
+        BlockPos centerBlock = nwPos.offset(4, 0, 4);
+
+        // Visual-only sky lightning bolt (full strike + thunder without burning items or blocks)
+        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
+        if (bolt != null) {
+            bolt.moveTo(cx, nwPos.getY(), cz);
+            bolt.setVisualOnly(true);
+            level.addFreshEntity(bolt);
+        }
+
+        // Converging energy beams from all 4 corners to the center
+        for (BlockPos corner : corners) {
+            double sx = corner.getX() + 0.5;
+            double sy = corner.getY() + 0.65;
+            double sz = corner.getZ() + 0.5;
+            for (int step = 0; step <= 20; step++) {
+                double t = step / 20.0;
+                double px = sx + (cx - sx) * t;
+                double py = sy + (cy + 0.55 - sy) * t + Math.sin(t * Math.PI) * 1.1;
+                double pz = sz + (cz - sz) * t;
+                DustParticleOptions beamDust = new DustParticleOptions(EssenceVisuals.getParticleColor((float) t), 1.35f);
+                level.sendParticles(beamDust, px, py, pz, 2, 0.05, 0.05, 0.05, 0.01);
+                if (step % 2 == 0) {
+                    level.sendParticles(ParticleTypes.END_ROD, px, py, pz, 1, 0.03, 0.03, 0.03, 0.01);
+                }
+            }
+        }
+
+        // Soaring central sky pillar
+        for (int h = 0; h < 16; h++) {
+            double py = cy + h * 0.85;
+            DustParticleOptions pillarDust = new DustParticleOptions(EssenceVisuals.getParticleColor(h / 16.0f), 1.5f);
+            level.sendParticles(pillarDust, cx, py, cz, 4, 0.22, 0.15, 0.22, 0.02);
+            level.sendParticles(ParticleTypes.END_ROD, cx, py, cz, 2, 0.18, 0.12, 0.18, 0.03);
+        }
+        level.sendParticles(ParticleTypes.FLASH, cx, cy + 0.8, cz, 1, 0.0, 0.0, 0.0, 0.0);
+        level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, cx, cy + 0.9, cz, 48, 0.6, 0.8, 0.6, 0.45);
+        level.sendParticles(ParticleTypes.FIREWORK, cx, cy + 0.7, cz, 32, 0.5, 0.5, 0.5, 0.22);
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL, cx, cy + 0.7, cz, 36, 0.7, 0.6, 0.7, 0.12);
+
+        // Dual expanding ground shockwave rings
+        for (int i = 0; i < 36; i++) {
+            double angle = (2.0 * Math.PI * i) / 36.0;
+            double cos = Math.cos(angle);
+            double sin = Math.sin(angle);
+            DustParticleOptions ringDust = new DustParticleOptions(EssenceVisuals.getParticleColor(i / 36.0f), 1.3f);
+            level.sendParticles(ringDust, cx + cos * 2.2, cy + 0.25, cz + sin * 2.2, 2, 0.06, 0.06, 0.06, 0.02);
+            level.sendParticles(ParticleTypes.END_ROD, cx + cos * 3.8, cy + 0.35, cz + sin * 3.8, 1, 0.05, 0.05, 0.05, 0.04);
+            if (i % 2 == 0) {
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, cx + cos * 3.0, cy + 0.3, cz + sin * 3.0, 2, 0.08, 0.1, 0.08, 0.08);
+            }
+        }
+
+        level.playSound(null, centerBlock, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.2f, 1.15f);
+        level.playSound(null, centerBlock, SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 0.9f, 1.2f);
+        level.playSound(null, centerBlock, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.2f, 0.9f);
+
+        ItemEntity reward = new ItemEntity(level, cx, cy + 0.65, cz,
+                new ItemStack(ModItems.CREATIVE_ULTIMATE_ESSENCE_BUCKET.get()));
+        reward.setDeltaMovement(0.0, 0.28, 0.0);
+        reward.setPickUpDelay(20);
+        reward.setGlowingTag(true);
+        level.addFreshEntity(reward);
+    }
+
+    private static boolean isGrassBlockEssenceSource(ServerLevel level, BlockPos pos) {
+        if (!level.isLoaded(pos)) {
+            return false;
+        }
+        if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be
+                && GRASS_BLOCK_ID.equals(be.boundBlockId)) {
+            BlockState st = level.getBlockState(pos);
+            if (st.hasProperty(LiquidBlock.LEVEL) && st.getValue(LiquidBlock.LEVEL) == 0) {
+                return true;
+            }
+        }
+        EssenceLogEntry logged = EssenceLogManager.getEntry(level, pos);
+        return logged != null && GRASS_BLOCK_ID.equals(logged.boundBlockId());
+    }
+
+    private static void clearEssenceSourceAt(ServerLevel level, BlockPos pos) {
+        if (EssenceLogManager.isEssenceLogged(level, pos)) {
+            EssenceLogManager.removeEssenceLogged(level, pos, true, true);
+        } else if (level.getBlockState(pos).getBlock() instanceof EssenceLiquidBlock) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL_IMMEDIATE);
         }
     }
 
