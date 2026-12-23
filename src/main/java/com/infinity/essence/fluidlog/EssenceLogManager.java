@@ -9,6 +9,7 @@ import com.infinity.essence.network.EssenceLoggedBlockSyncPayload;
 import com.infinity.essence.network.EssenceLoggedChunkSyncPayload;
 import com.infinity.essence.registry.ModAttachments;
 import com.infinity.essence.registry.ModFluids;
+import com.infinity.essence.util.EnchantedBookEssenceHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
@@ -17,6 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -385,6 +387,18 @@ public final class EssenceLogManager {
                     case LODESTONE -> {
                         if (ModConfigs.enableLodestoneEssenceEffect) {
                             EssenceFluidBlockEntity.tickLodestoneAuraAt(level, pos);
+                        }
+                    }
+                    case ENCHANTED_BOOK -> {
+                        if (ModConfigs.enableEnchantedBookEssenceEffect && Math.floorMod(now + pos.asLong(), 5) == 0) {
+                            List<ItemEntity> dropped = level.getEntitiesOfClass(
+                                    ItemEntity.class,
+                                    new AABB(pos).inflate(0.15),
+                                    ItemEntity::isAlive
+                            );
+                            for (ItemEntity itemEntity : dropped) {
+                                EnchantedBookEssenceHelper.tryEnchantDroppedItem(level, pos, entry.boundExtraNbt(), itemEntity, false);
+                            }
                         }
                     }
                     default -> {}

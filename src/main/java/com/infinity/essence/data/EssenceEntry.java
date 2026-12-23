@@ -115,7 +115,26 @@ public record EssenceEntry(
 
     public boolean sameTarget(EssenceEntry other) {
         if (other == null) return false;
-        return this.isBlock == other.isBlock && this.id.equals(other.id);
+        return this.isBlock == other.isBlock && this.id.equals(other.id)
+                && (!isEnchantedBook() || Objects.equals(this.extraNbt, other.extraNbt));
+    }
+
+    public boolean isEnchantedBook() {
+        return !isBlock && "minecraft".equals(id.getNamespace()) && "enchanted_book".equals(id.getPath());
+    }
+
+    public String dedupKey() {
+        if (isEnchantedBook() && extraNbt.isPresent()) {
+            return canonicalItemId() + "|" + extraNbt.get().toString();
+        }
+        return canonicalItemId().toString();
+    }
+
+    public ItemStack toBoundBucketStack() {
+        if (isBlock) {
+            return com.infinity.essence.item.EssenceBucketItem.createBoundBlockBucket(id, extraNbtOrNull());
+        }
+        return com.infinity.essence.item.EssenceBucketItem.createBoundItemBucket(id, extraNbtOrNull());
     }
 
     public Item resolveItem() {
@@ -152,6 +171,12 @@ public record EssenceEntry(
         }
         Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(Items.AIR);
         if (item != Items.AIR) {
+            if (isEnchantedBook() && extraNbt.isPresent()) {
+                String summary = com.infinity.essence.util.EnchantedBookEssenceHelper.formatEnchantmentSummary(extraNbtOrNull(), null);
+                if (summary != null) {
+                    return Component.literal(item.getDescription().getString() + " (" + summary + ")");
+                }
+            }
             return item.getDescription();
         }
         return Component.literal(id.toString());

@@ -46,6 +46,7 @@ public class EssenceFluidBlockEntity extends BlockEntity {
     public static final ResourceLocation ENDER_PEARL_ID = ResourceLocation.withDefaultNamespace("ender_pearl");
     public static final ResourceLocation GOLDEN_APPLE_ID = ResourceLocation.withDefaultNamespace("golden_apple");
     public static final ResourceLocation ENCHANTED_GOLDEN_APPLE_ID = ResourceLocation.withDefaultNamespace("enchanted_golden_apple");
+    public static final ResourceLocation ENCHANTED_BOOK_ID = ResourceLocation.withDefaultNamespace("enchanted_book");
 
     private static final String TAG_BOUND_BLOCK = "BoundBlock";
     private static final String TAG_BOUND_ITEM = "BoundItem";
@@ -69,7 +70,8 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         LODESTONE,
         ENDER_PEARL,
         GOLDEN_APPLE,
-        ENCHANTED_GOLDEN_APPLE
+        ENCHANTED_GOLDEN_APPLE,
+        ENCHANTED_BOOK
     }
 
     @Nullable
@@ -142,6 +144,8 @@ public class EssenceFluidBlockEntity extends BlockEntity {
             return SpecialType.GOLDEN_APPLE;
         } else if (boundBlockId == null && ENCHANTED_GOLDEN_APPLE_ID.equals(boundItemId)) {
             return SpecialType.ENCHANTED_GOLDEN_APPLE;
+        } else if (boundBlockId == null && ENCHANTED_BOOK_ID.equals(boundItemId)) {
+            return SpecialType.ENCHANTED_BOOK;
         }
         return SpecialType.NONE;
     }

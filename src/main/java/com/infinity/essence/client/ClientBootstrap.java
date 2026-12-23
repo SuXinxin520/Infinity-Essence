@@ -3,6 +3,7 @@ package com.infinity.essence.client;
 import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.fluidlog.EssenceLogManager;
 import com.infinity.essence.item.FusedEssenceBucketItem;
+import com.infinity.essence.util.EnchantedBookEssenceHelper;
 import net.minecraft.client.Minecraft;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
@@ -25,6 +26,12 @@ public final class ClientBootstrap {
 
         // Hook client section rebuild callback for instant Essence-logged visual updates
         EssenceLogManager.setClientSectionDirtyCallback(ClientPacketHandlers::markSectionDirty);
+
+        // Provide client-side RegistryAccess for rendering Enchanted Book Essence Bucket names accurately
+        EnchantedBookEssenceHelper.setClientRegistryAccessSupplier(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            return mc.level != null ? mc.level.registryAccess() : null;
+        });
 
         // Trigger instant chunk re-tint on client whenever colorTheme hot-reloads
         ModConfigs.setClientVisualRefreshCallback(() -> {

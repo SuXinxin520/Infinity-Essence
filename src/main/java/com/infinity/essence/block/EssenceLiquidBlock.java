@@ -12,6 +12,7 @@ import com.infinity.essence.registry.ModBlockEntities;
 import com.infinity.essence.registry.ModBlocks;
 import com.infinity.essence.registry.ModFluids;
 import com.infinity.essence.util.DurabilityRepairHelper;
+import com.infinity.essence.util.EnchantedBookEssenceHelper;
 import com.infinity.essence.util.EssenceVisuals;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -493,6 +494,12 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             }
         } else if (ModConfigs.enableHostileExecution && entity instanceof LivingEntity living && entity instanceof Enemy) {
             handleHostileContact(level, living);
+        } else if (ModConfigs.enableEnchantedBookEssenceEffect && entity instanceof ItemEntity itemEntity
+                && level instanceof ServerLevel serverLevel) {
+            if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be
+                    && be.getSpecialType() == EssenceFluidBlockEntity.SpecialType.ENCHANTED_BOOK) {
+                EnchantedBookEssenceHelper.tryEnchantDroppedItem(serverLevel, pos, be.getBoundExtraNbt(), itemEntity);
+            }
         }
     }
 

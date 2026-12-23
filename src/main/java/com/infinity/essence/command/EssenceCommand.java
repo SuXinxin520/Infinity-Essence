@@ -2,8 +2,10 @@ package com.infinity.essence.command;
 
 import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.config.ModConfigs.CostUnit;
+import com.infinity.essence.data.EssenceEntry;
 import com.infinity.essence.data.EssencePurchaseData;
 import com.infinity.essence.data.EssencePurchaseData.CounterType;
+import com.infinity.essence.item.BlankEssenceBucketItem;
 import com.infinity.essence.item.EssenceBucketItem;
 import com.infinity.essence.item.FusedEssenceBucketItem;
 import com.infinity.essence.registry.ModItems;
@@ -22,7 +24,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 
 public final class EssenceCommand {
 
@@ -38,10 +42,10 @@ public final class EssenceCommand {
                 .executes(ctx -> executeSmart(ctx.getSource()))
                 .then(Commands.literal("buy")
                         .executes(ctx -> executeBuy(ctx.getSource())))
-                .then(Commands.literal("copy")
-                        .executes(ctx -> executeCopy(ctx.getSource())))
                 .then(Commands.literal("unbind")
                         .executes(ctx -> executeUnbind(ctx.getSource())))
+                .then(Commands.literal("copy")
+                        .executes(ctx -> executeCopy(ctx.getSource())))
                 .then(Commands.literal("info")
                         .executes(ctx -> executeInfo(ctx.getSource())))
                 .then(Commands.literal("reload")
@@ -83,8 +87,8 @@ public final class EssenceCommand {
         if (held.is(Items.LAVA_BUCKET)) {
             return executeBuy(source);
         }
-        if (isCopyCatalyst(held)) {
-            return executeCopy(source);
+        if (isUnbindTarget(held)) {
+            return executeUnbind(source);
         }
         source.sendFailure(Component.translatable("command.infinity_essence.smart_usage")
                 .withStyle(ChatFormatting.RED));
@@ -217,10 +221,118 @@ public final class EssenceCommand {
         }
 
         ItemStack held = player.getMainHandItem();
-        if (!(held.getItem() instanceof EssenceBucketItem) || !EssenceBucketItem.hasBoundTarget(held)) {
+        boolean isSingleBound = held.getItem() instanceof EssenceBucketItem && EssenceBucketItem.hasBoundTarget(held);
+        boolean isFused = held.getItem() instanceof FusedEssenceBucketItem;
+        if (!isSingleBound && !isFused) {
             source.sendFailure(Component.translatable("command.infinity_essence.need_bound_bucket_unbind")
                     .withStyle(ChatFormatting.RED));
             return 0;
+        }
+
+        if (isFused) {
+            FusedEssenceBucketItem fusedItem = (FusedEssenceBucketItem) held.getItem();
+            if (fusedItem.getTier() != FusedEssenceBucketItem.Tier.FUSED) {
+                source.sendFailure(Component.translatable("command.infinity_essence.unbind_ultimate_unsupported")
+                        .withStyle(ChatFormatting.RED));
+                return 0;
+            }
+            if (FusedEssenceBucketItem.isEmptyVessel(held)) {
+                source.sendFailure(Component.translatable("command.infinity_essence.unbind_fused_empty")
+                        .withStyle(ChatFormatting.RED));
+                return 0;
+            }
+            List<EssenceEntry> rawEntries = FusedEssenceBucketItem.getRawStoredEntries(held);
+            EssenceEntry selected = fusedItem.getSelectedEntry(held, player.registryAccess());
+            if (rawEntries.isEmpty() || selected == null) {
+                source.sendFailure(Component.translatable("command.infinity_essence.need_bound_bucket_unbind")
+                        .withStyle(ChatFormatting.RED));
+                return 0;
+            }
+
+            EssencePurchaseData data = EssencePurchaseData.get(player.server);
+            int count = data.getCount(player.getUUID(), CounterType.UNBIND);
+            int required = ModConfigs.calculateUnbindCost(count);
+            CostUnit unit = ModConfigs.unbindCostUnit;
+            boolean freeCreative = player.isCreative() && ModConfigs.creativeModeFree;
+
+            if (!freeCreative && required > 0 && !hasEnoughXp(player, required, unit)) {
+                source.sendFailure(Component.translatable("command.infinity_essence.not_enough_xp_unbind",
+                                formatCost(required, unit), formatCurrentXp(player, unit))
+                        .withStyle(ChatFormatting.RED));
+                return 0;
+            }
+
+            if (!freeCreative && required > 0) {
+                deductXp(player, required, unit);
+            }
+
+            List<EssenceEntry> remaining = new ArrayList<>(rawEntries.size());
+            boolean removed = false;
+            for (EssenceEntry entry : rawEntries) {
+                if (!removed && entry.sameTarget(selected)) {
+                    removed = true;
+                    continue;
+                }
+                remaining.add(entry);
+            }
+
+            ItemStack blankBucket = new ItemStack(ModItems.BLANK_ESSENCE_BUCKET.get());
+            Component unboundName = selected.getDisplayName();
+
+            if (remaining.isEmpty()) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, blankBucket);
+            } else if (remaining.size() == 1) {
+                // Only 2 essences originally -> remaining 1 reverts to a single bound Essence Bucket + 1 Blank Essence Bucket in inventory
+                EssenceEntry sole = remaining.get(0);
+                player.setItemInHand(InteractionHand.MAIN_HAND, sole.toBoundBucketStack());
+                giveOrDrop(player, blankBucket);
+
+                int newCount = data.incrementCount(player.getUUID(), CounterType.UNBIND);
+                Component nextCostText = formatCost(ModConfigs.calculateUnbindCost(newCount), unit);
+                playUnbindSounds(player);
+
+                if (freeCreative) {
+                    source.sendSuccess(() -> Component.translatable("command.infinity_essence.unbind_fused_split_success_creative",
+                            newCount, unboundName, sole.getDisplayName(), nextCostText).withStyle(ChatFormatting.AQUA), false);
+                } else {
+                    Component spentText = formatCost(required, unit);
+                    source.sendSuccess(() -> Component.translatable("command.infinity_essence.unbind_fused_split_success",
+                            spentText, newCount, unboundName, sole.getDisplayName(), nextCostText).withStyle(ChatFormatting.AQUA), false);
+                }
+                return 1;
+            } else {
+                // 3+ essences originally -> remove selected from Fused Bucket + give 1 Blank Essence Bucket to inventory
+                FusedEssenceBucketItem.setStoredEntries(held, remaining, player.registryAccess());
+                giveOrDrop(player, blankBucket);
+
+                int newCount = data.incrementCount(player.getUUID(), CounterType.UNBIND);
+                Component nextCostText = formatCost(ModConfigs.calculateUnbindCost(newCount), unit);
+                playUnbindSounds(player);
+
+                int leftCount = remaining.size();
+                if (freeCreative) {
+                    source.sendSuccess(() -> Component.translatable("command.infinity_essence.unbind_fused_success_creative",
+                            newCount, unboundName, leftCount, nextCostText).withStyle(ChatFormatting.AQUA), false);
+                } else {
+                    Component spentText = formatCost(required, unit);
+                    source.sendSuccess(() -> Component.translatable("command.infinity_essence.unbind_fused_success",
+                            spentText, newCount, unboundName, leftCount, nextCostText).withStyle(ChatFormatting.AQUA), false);
+                }
+                return 1;
+            }
+
+            int newCount = data.incrementCount(player.getUUID(), CounterType.UNBIND);
+            Component nextCostText = formatCost(ModConfigs.calculateUnbindCost(newCount), unit);
+            playUnbindSounds(player);
+            if (freeCreative) {
+                source.sendSuccess(() -> Component.translatable("command.infinity_essence.unbind_success_creative",
+                        newCount, nextCostText).withStyle(ChatFormatting.AQUA), false);
+            } else {
+                Component spentText = formatCost(required, unit);
+                source.sendSuccess(() -> Component.translatable("command.infinity_essence.unbind_success",
+                        spentText, newCount, nextCostText).withStyle(ChatFormatting.AQUA), false);
+            }
+            return 1;
         }
 
         EssencePurchaseData data = EssencePurchaseData.get(player.server);
@@ -250,11 +362,7 @@ public final class EssenceCommand {
 
         int newCount = data.incrementCount(player.getUUID(), CounterType.UNBIND);
         Component nextCostText = formatCost(ModConfigs.calculateUnbindCost(newCount), unit);
-
-        player.level().playSound(null, player.blockPosition(), SoundEvents.GRINDSTONE_USE,
-                SoundSource.PLAYERS, 0.8f, 1.25f);
-        player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,
-                SoundSource.PLAYERS, 0.9f, 0.95f);
+        playUnbindSounds(player);
 
         if (freeCreative) {
             source.sendSuccess(() -> Component.translatable("command.infinity_essence.unbind_success_creative",
@@ -265,6 +373,13 @@ public final class EssenceCommand {
                     spentText, newCount, nextCostText).withStyle(ChatFormatting.AQUA), false);
         }
         return 1;
+    }
+
+    private static void playUnbindSounds(ServerPlayer player) {
+        player.level().playSound(null, player.blockPosition(), SoundEvents.GRINDSTONE_USE,
+                SoundSource.PLAYERS, 0.8f, 1.25f);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,
+                SoundSource.PLAYERS, 0.9f, 0.95f);
     }
 
     private static int executeInfo(CommandSourceStack source) {
@@ -282,14 +397,14 @@ public final class EssenceCommand {
                 buyCount, formatCost(ModConfigs.calculateBuyCost(buyCount), ModConfigs.buyCostUnit),
                 ModConfigs.enableBuyCommand ? modeLabel(ModConfigs.buyCostMode) : Component.translatable("command.infinity_essence.state_disabled"))
                 .withStyle(ModConfigs.enableBuyCommand ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY), false);
-        source.sendSuccess(() -> Component.translatable("command.infinity_essence.info_copy",
-                copyCount, formatCost(ModConfigs.calculateCopyCost(copyCount), ModConfigs.copyCostUnit),
-                ModConfigs.enableCopyCommand ? modeLabel(ModConfigs.copyCostMode) : Component.translatable("command.infinity_essence.state_disabled"))
-                .withStyle(ModConfigs.enableCopyCommand ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY), false);
         source.sendSuccess(() -> Component.translatable("command.infinity_essence.info_unbind",
                 unbindCount, formatCost(ModConfigs.calculateUnbindCost(unbindCount), ModConfigs.unbindCostUnit),
                 ModConfigs.enableUnbindCommand ? modeLabel(ModConfigs.unbindCostMode) : Component.translatable("command.infinity_essence.state_disabled"))
                 .withStyle(ModConfigs.enableUnbindCommand ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY), false);
+        source.sendSuccess(() -> Component.translatable("command.infinity_essence.info_copy",
+                copyCount, formatCost(ModConfigs.calculateCopyCost(copyCount), ModConfigs.copyCostUnit),
+                ModConfigs.enableCopyCommand ? modeLabel(ModConfigs.copyCostMode) : Component.translatable("command.infinity_essence.state_disabled"))
+                .withStyle(ModConfigs.enableCopyCommand ? ChatFormatting.AQUA : ChatFormatting.DARK_GRAY), false);
         return 1;
     }
 
@@ -325,7 +440,18 @@ public final class EssenceCommand {
         return targets.size();
     }
 
+    private static boolean isUnbindTarget(ItemStack stack) {
+        if (stack.getItem() instanceof EssenceBucketItem && EssenceBucketItem.hasBoundTarget(stack)) {
+            return true;
+        }
+        return stack.getItem() instanceof FusedEssenceBucketItem fused
+                && fused.getTier() == FusedEssenceBucketItem.Tier.FUSED;
+    }
+
     private static boolean isCopyCatalyst(ItemStack stack) {
+        if (stack.getItem() instanceof BlankEssenceBucketItem) {
+            return true;
+        }
         if (stack.getItem() instanceof EssenceBucketItem && EssenceBucketItem.hasBoundTarget(stack)) {
             return true;
         }

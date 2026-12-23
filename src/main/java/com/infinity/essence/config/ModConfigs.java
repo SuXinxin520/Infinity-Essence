@@ -225,13 +225,17 @@ public class ModConfigs {
     private static final ModConfigSpec.IntValue ENDER_PEARL_TELEPORT_XP_LEVELS;
     private static final ModConfigSpec.BooleanValue ENABLE_GOLDEN_APPLE_ESSENCE_EFFECT;
     private static final ModConfigSpec.BooleanValue ENABLE_ENCHANTED_GOLDEN_APPLE_ESSENCE_EFFECT;
+    private static final ModConfigSpec.BooleanValue ENABLE_ENCHANTED_BOOK_ESSENCE_EFFECT;
+    private static final ModConfigSpec.BooleanValue ENABLE_ENCHANTED_BOOK_BUCKET_UPGRADE;
+
+    private static final ResourceLocation ENCHANTED_BOOK_ID = ResourceLocation.withDefaultNamespace("enchanted_book");
 
     static {
-        // 1. 指令与独立经验机制
+        // 1. 指令与独立经验机制（顺序：购买 -> 解绑 -> 复制 -> 通用）
         BUILDER.comment(
                 "==========================================",
                 "1. 指令与三套独立经验消耗机制（全部支持热加载）",
-                "购买(/essence buy)、复制(/essence copy)、解绑(/essence unbind) 三套次数完全独立，各自可单独选经验机制：",
+                "购买(/essence 或 /essence buy)、解绑(/essence 或 /essence unbind)、复制(必须输全 /essence copy) 三套次数完全独立，各自可单独选经验机制：",
                 "  MULTIPLY = 倍率递增（初始值 × 倍率^次数，默认翻倍）",
                 "  LINEAR   = 线性递增（初始值 + 步长 × 次数）",
                 "  FIXED    = 每次固定消耗（恒定消耗初始值）",
@@ -240,21 +244,16 @@ public class ModConfigs {
                 "=========================================="
         ).translation("infinity_essence.configuration.commands").push("commands");
 
-        CREATIVE_MODE_FREE = BUILDER
-                .comment("创造模式下使用 /essence 指令是否免消耗经验（默认 true）")
-                .translation("infinity_essence.configuration.creativeModeFree")
-                .define("creativeModeFree", true);
-
-        CONSUME_LAVA_BUCKET = BUILDER
-                .comment("购买空白原液桶时是否消耗主手的岩浆桶（默认 true；改为 false 后仍需主手拿着岩浆桶参与，但不消耗）")
-                .translation("infinity_essence.configuration.consumeLavaBucket")
-                .define("consumeLavaBucket", true);
-
-        // --- 购买 ---
+        // --- 1. 购买 ---
         ENABLE_BUY_COMMAND = BUILDER
-                .comment("【购买】开关：是否启用 /essence buy 购买空白原液桶（默认 true）")
+                .comment("【购买】开关：是否启用 /essence buy（或主手拿岩浆桶输入 /essence）购买空白原液桶（默认 true）")
                 .translation("infinity_essence.configuration.enableBuyCommand")
                 .define("enableBuyCommand", true);
+
+        CONSUME_LAVA_BUCKET = BUILDER
+                .comment("【购买】购买空白原液桶时是否消耗主手的岩浆桶（默认 true；改为 false 后仍需主手拿着岩浆桶参与，但不消耗）")
+                .translation("infinity_essence.configuration.consumeLavaBucket")
+                .define("consumeLavaBucket", true);
 
         BUY_COST_MODE = BUILDER
                 .comment("【购买】经验递增机制：MULTIPLY(倍率递增)/LINEAR(线性递增)/FIXED(固定消耗)/FREE(免费)，默认 MULTIPLY")
@@ -281,40 +280,9 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.buyCostStep")
                 .defineInRange("buyCostStep", 7, 0, 1000000);
 
-        // --- 复制 ---
-        ENABLE_COPY_COMMAND = BUILDER
-                .comment("【复制】开关：是否启用 /essence copy 复制空白原液桶（默认 true）")
-                .translation("infinity_essence.configuration.enableCopyCommand")
-                .define("enableCopyCommand", true);
-
-        COPY_COST_MODE = BUILDER
-                .comment("【复制】经验递增机制：MULTIPLY(倍率递增)/LINEAR(线性递增)/FIXED(固定消耗)/FREE(免费)，默认 MULTIPLY")
-                .translation("infinity_essence.configuration.copyCostMode")
-                .defineEnum("copyCostMode", CostMode.MULTIPLY);
-
-        COPY_COST_UNIT = BUILDER
-                .comment("【复制】经验消耗单位：LEVELS(经验等级)/POINTS(经验点数)，默认 LEVELS")
-                .translation("infinity_essence.configuration.copyCostUnit")
-                .defineEnum("copyCostUnit", CostUnit.LEVELS);
-
-        COPY_BASE_COST = BUILDER
-                .comment("【复制】初始值（或 FIXED 模式的固定消耗值，默认 7）")
-                .translation("infinity_essence.configuration.copyBaseCost")
-                .defineInRange("copyBaseCost", 7, 0, 1000000);
-
-        COPY_COST_MULTIPLIER = BUILDER
-                .comment("【复制】MULTIPLY 模式的每次倍率（默认 2.0，即翻倍）")
-                .translation("infinity_essence.configuration.copyCostMultiplier")
-                .defineInRange("copyCostMultiplier", 2.0, 1.0, 100.0);
-
-        COPY_COST_STEP = BUILDER
-                .comment("【复制】LINEAR 模式的每次固定增量步长（默认 7）")
-                .translation("infinity_essence.configuration.copyCostStep")
-                .defineInRange("copyCostStep", 7, 0, 1000000);
-
-        // --- 解绑 ---
+        // --- 2. 解绑 ---
         ENABLE_UNBIND_COMMAND = BUILDER
-                .comment("【解绑】开关：是否启用 /essence unbind 取消绑定（默认 true）")
+                .comment("【解绑】开关：是否启用 /essence unbind（或主手拿已绑定/融合原液桶输入 /essence）取消绑定（默认 true）")
                 .translation("infinity_essence.configuration.enableUnbindCommand")
                 .define("enableUnbindCommand", true);
 
@@ -342,6 +310,43 @@ public class ModConfigs {
                 .comment("【解绑】LINEAR 模式的每次固定增量步长（默认 7）")
                 .translation("infinity_essence.configuration.unbindCostStep")
                 .defineInRange("unbindCostStep", 7, 0, 1000000);
+
+        // --- 3. 复制 ---
+        ENABLE_COPY_COMMAND = BUILDER
+                .comment("【复制】开关：是否启用 /essence copy（必须输全指令；主手拿未绑定/已绑定/融合原液桶均可复制空白原液桶，默认 true）")
+                .translation("infinity_essence.configuration.enableCopyCommand")
+                .define("enableCopyCommand", true);
+
+        COPY_COST_MODE = BUILDER
+                .comment("【复制】经验递增机制：MULTIPLY(倍率递增)/LINEAR(线性递增)/FIXED(固定消耗)/FREE(免费)，默认 MULTIPLY")
+                .translation("infinity_essence.configuration.copyCostMode")
+                .defineEnum("copyCostMode", CostMode.MULTIPLY);
+
+        COPY_COST_UNIT = BUILDER
+                .comment("【复制】经验消耗单位：LEVELS(经验等级)/POINTS(经验点数)，默认 LEVELS")
+                .translation("infinity_essence.configuration.copyCostUnit")
+                .defineEnum("copyCostUnit", CostUnit.LEVELS);
+
+        COPY_BASE_COST = BUILDER
+                .comment("【复制】初始值（或 FIXED 模式的固定消耗值，默认 15；因无需岩浆桶故默认高于购买）")
+                .translation("infinity_essence.configuration.copyBaseCost")
+                .defineInRange("copyBaseCost", 15, 0, 1000000);
+
+        COPY_COST_MULTIPLIER = BUILDER
+                .comment("【复制】MULTIPLY 模式的每次倍率（默认 2.0，即翻倍）")
+                .translation("infinity_essence.configuration.copyCostMultiplier")
+                .defineInRange("copyCostMultiplier", 2.0, 1.0, 100.0);
+
+        COPY_COST_STEP = BUILDER
+                .comment("【复制】LINEAR 模式的每次固定增量步长（默认 15）")
+                .translation("infinity_essence.configuration.copyCostStep")
+                .defineInRange("copyCostStep", 15, 0, 1000000);
+
+        // --- 通用 ---
+        CREATIVE_MODE_FREE = BUILDER
+                .comment("创造模式下使用 /essence 指令是否免消耗经验（默认 true）")
+                .translation("infinity_essence.configuration.creativeModeFree")
+                .define("creativeModeFree", true);
 
         BUILDER.pop();
 
@@ -759,6 +764,16 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.enableEnchantedGoldenAppleEssenceEffect")
                 .define("enableEnchantedGoldenAppleEssenceEffect", true);
 
+        ENABLE_ENCHANTED_BOOK_ESSENCE_EFFECT = BUILDER
+                .comment("启用「附魔书-原液桶」自动附魔效果（默认 true）：自动保留绑定附魔书的附魔数据，丢入原液中的书或可附魔装备会自动附加对应附魔（遵守冲突与等级规则）")
+                .translation("infinity_essence.configuration.enableEnchantedBookEssenceEffect")
+                .define("enableEnchantedBookEssenceEffect", true);
+
+        ENABLE_ENCHANTED_BOOK_BUCKET_UPGRADE = BUILDER
+                .comment("启用「附魔书-原液桶」升级合成（默认 true）：两个同类型同等级的附魔书原液桶在工作台或铁砧合成时，升级为更高一级附魔的原液桶（不超过附魔上限等级）")
+                .translation("infinity_essence.configuration.enableEnchantedBookBucketUpgrade")
+                .define("enableEnchantedBookBucketUpgrade", true);
+
         BUILDER.pop();
 
         // 9. 模组联动（置于最后）
@@ -862,9 +877,9 @@ public class ModConfigs {
     public static boolean enableCopyCommand = true;
     public static CostMode copyCostMode = CostMode.MULTIPLY;
     public static CostUnit copyCostUnit = CostUnit.LEVELS;
-    public static int copyBaseCost = 7;
+    public static int copyBaseCost = 15;
     public static double copyCostMultiplier = 2.0;
-    public static int copyCostStep = 7;
+    public static int copyCostStep = 15;
 
     public static boolean enableUnbindCommand = true;
     public static CostMode unbindCostMode = CostMode.MULTIPLY;
@@ -959,6 +974,8 @@ public class ModConfigs {
     public static int enderPearlTeleportXpLevels = 0;
     public static boolean enableGoldenAppleEssenceEffect = true;
     public static boolean enableEnchantedGoldenAppleEssenceEffect = true;
+    public static boolean enableEnchantedBookEssenceEffect = true;
+    public static boolean enableEnchantedBookBucketUpgrade = true;
 
     public static void setClientVisualRefreshCallback(Runnable callback) {
         clientVisualRefreshCallback = callback;
@@ -1066,7 +1083,7 @@ public class ModConfigs {
         enableClockEssenceEffect = ENABLE_CLOCK_ESSENCE_EFFECT.get();
         clockRadius = Math.max(1, Math.min(8, CLOCK_RADIUS.get()));
         clockBlockEntityExtraTicks = Math.max(0, Math.min(64, CLOCK_BLOCK_ENTITY_EXTRA_TICKS.get()));
-        clockRandomTickExtraAttempts = Math.max(0, Math.min(32, CLOCK_RANDOM_TICK_EXTRA_ATTEMPTS.get()));
+        clockRandomTickExtraAttempts = Math.max(0, Math.min(64, CLOCK_RANDOM_TICK_EXTRA_ATTEMPTS.get()));
         clockAllowStacking = CLOCK_ALLOW_STACKING.get();
         clockBlacklistedBlocks = parseIdList(CLOCK_BLACKLISTED_BLOCKS.get());
         enableMilkEssenceEffect = ENABLE_MILK_ESSENCE_EFFECT.get();
@@ -1079,6 +1096,8 @@ public class ModConfigs {
         enderPearlTeleportXpLevels = Math.max(0, ENDER_PEARL_TELEPORT_XP_LEVELS.get());
         enableGoldenAppleEssenceEffect = ENABLE_GOLDEN_APPLE_ESSENCE_EFFECT.get();
         enableEnchantedGoldenAppleEssenceEffect = ENABLE_ENCHANTED_GOLDEN_APPLE_ESSENCE_EFFECT.get();
+        enableEnchantedBookEssenceEffect = ENABLE_ENCHANTED_BOOK_ESSENCE_EFFECT.get();
+        enableEnchantedBookBucketUpgrade = ENABLE_ENCHANTED_BOOK_BUCKET_UPGRADE.get();
 
         EssenceCatalog.invalidateCache();
 
@@ -1186,6 +1205,10 @@ public class ModConfigs {
     }
 
     public static boolean shouldPreserveItemNbt(@Nullable ResourceLocation itemId) {
+        if (itemId != null && ENCHANTED_BOOK_ID.equals(itemId)
+                && (enableEnchantedBookEssenceEffect || enableEnchantedBookBucketUpgrade)) {
+            return true;
+        }
         return preserveNonBlockNbt || (itemId != null && preserveNbtWhitelist.contains(itemId));
     }
 }

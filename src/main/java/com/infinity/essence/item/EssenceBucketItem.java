@@ -6,6 +6,7 @@ import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.fluid.EssenceFluid;
 import com.infinity.essence.registry.ModDataComponents;
 import com.infinity.essence.registry.ModItems;
+import com.infinity.essence.util.EnchantedBookEssenceHelper;
 import com.infinity.essence.util.EssenceVisuals;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -108,6 +109,15 @@ public class EssenceBucketItem extends BucketItem {
     }
 
     @Override
+    public boolean isFoil(ItemStack stack) {
+        if (EnchantedBookEssenceHelper.isEnchantedBookBucket(stack)
+                && EnchantedBookEssenceHelper.hasStoredEnchantments(getBoundExtraNbt(stack))) {
+            return true;
+        }
+        return super.isFoil(stack);
+    }
+
+    @Override
     public Component getName(ItemStack stack) {
         String suffix = Component.translatable("item.infinity_essence.essence_bucket.suffix").getString();
         ResourceLocation boundBlockId = getBoundBlockId(stack);
@@ -121,7 +131,14 @@ public class EssenceBucketItem extends BucketItem {
         if (boundItemId != null) {
             Item item = BuiltInRegistries.ITEM.getOptional(boundItemId).orElse(Items.AIR);
             if (item != Items.AIR) {
-                return EssenceVisuals.styledName(item.getDescription().getString() + "-" + suffix);
+                String base = item.getDescription().getString();
+                if (EssenceFluidBlockEntity.ENCHANTED_BOOK_ID.equals(boundItemId)) {
+                    String summary = EnchantedBookEssenceHelper.formatEnchantmentSummary(getBoundExtraNbt(stack), null);
+                    if (summary != null) {
+                        base = base + " (" + summary + ")";
+                    }
+                }
+                return EssenceVisuals.styledName(base + "-" + suffix);
             }
         }
         String fallback = Component.translatable(getDescriptionId(stack)).getString();
@@ -271,6 +288,12 @@ public class EssenceBucketItem extends BucketItem {
             } else if (EssenceFluidBlockEntity.ENCHANTED_GOLDEN_APPLE_ID.equals(boundItemId) && ModConfigs.enableEnchantedGoldenAppleEssenceEffect) {
                 tooltip.add(Component.translatable("tooltip.infinity_essence.special.enchanted_golden_apple")
                         .withStyle(ChatFormatting.LIGHT_PURPLE));
+            } else if (EssenceFluidBlockEntity.ENCHANTED_BOOK_ID.equals(boundItemId)) {
+                EnchantedBookEssenceHelper.appendEnchantmentTooltips(getBoundExtraNbt(stack), context.registries(), tooltip);
+                if (ModConfigs.enableEnchantedBookEssenceEffect || ModConfigs.enableEnchantedBookBucketUpgrade) {
+                    tooltip.add(Component.translatable("tooltip.infinity_essence.special.enchanted_book")
+                            .withStyle(ChatFormatting.LIGHT_PURPLE));
+                }
             }
         }
 
