@@ -869,4 +869,66 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
         ENDER_LAST_CONTACT_TICK.clear();
         ENDER_WARP_COOLDOWN_UNTIL.clear();
     }
+
+    public static boolean replaceSourceAt(@Nullable Player player, Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!state.is(ModBlocks.ESSENCE_FLUID_BLOCK.get())
+                || !state.hasProperty(LEVEL)
+                || state.getValue(LEVEL) != 0) {
+            return false;
+        }
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
+            ResourceLocation oldBlockId = be.getBoundBlockId();
+            ResourceLocation oldItemId = be.getBoundItemId();
+            boolean wasEnderPearl = be.isEnderPearlEssence();
+
+            EssenceFluid.PendingBoundData pending = EssenceFluid.PENDING_BOUND_DATA.get();
+            ResourceLocation newBlockId = (pending != null) ? pending.blockId() : null;
+            ResourceLocation newItemId = (pending != null) ? pending.itemId() : null;
+            CompoundTag newExtraNbt = (pending != null) ? pending.extraNbt() : null;
+
+            boolean willBeEnderPearl = newBlockId == null && EssenceFluidBlockEntity.ENDER_PEARL_ID.equals(newItemId);
+            if (wasEnderPearl && !willBeEnderPearl && level instanceof ServerLevel sl) {
+                EssenceWaypointData.get(sl.getServer()).removeAt(sl.dimension().location(), pos);
+            }
+
+            if (newBlockId != null || newItemId != null) {
+                be.setBoundData(newBlockId, newItemId, newExtraNbt);
+            } else {
+                be.clearBoundData();
+            }
+
+            java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+            java.util.HashSet<BlockPos> visited = new java.util.HashSet<>();
+            visited.add(pos);
+            queue.add(pos);
+            int updated = 0;
+            while (!queue.isEmpty() && updated < 64) {
+                BlockPos cur = queue.poll();
+                for (Direction dir : Direction.values()) {
+                    BlockPos adj = cur.relative(dir);
+                    if (!visited.add(adj)) continue;
+                    BlockState adjState = level.getBlockState(adj);
+                    if (adjState.is(ModBlocks.ESSENCE_FLUID_BLOCK.get())
+                            && adjState.hasProperty(LEVEL)
+                            && adjState.getValue(LEVEL) > 0
+                            && level.getBlockEntity(adj) instanceof EssenceFluidBlockEntity adjBe) {
+                        if (Objects.equals(adjBe.getBoundBlockId(), oldBlockId)
+                                && Objects.equals(adjBe.getBoundItemId(), oldItemId)) {
+                            if (newBlockId != null || newItemId != null) {
+                                adjBe.setBoundData(newBlockId, newItemId, newExtraNbt);
+                            } else {
+                                adjBe.clearBoundData();
+                            }
+                            queue.add(adj);
+                            updated++;
+                        }
+                    }
+                }
+            }
+        }
+        level.playSound(player, pos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1.0F, 1.15F);
+        level.playSound(player, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7F, 1.25F);
+        return true;
+    }
 }

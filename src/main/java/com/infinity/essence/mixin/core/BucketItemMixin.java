@@ -1,7 +1,10 @@
 package com.infinity.essence.mixin.core;
 
+import com.infinity.essence.block.EssenceLiquidBlock;
+import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.fluidlog.EssenceLogHelper;
 import com.infinity.essence.fluidlog.EssenceLogManager;
+import com.infinity.essence.registry.ModBlocks;
 import com.infinity.essence.registry.ModFluids;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
@@ -17,6 +20,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.Fluid;
@@ -79,6 +83,8 @@ public abstract class BucketItemMixin extends Item {
         if (fluid == ModFluids.ESSENCE_SOURCE.get()) {
             if (EssenceLogHelper.canBeEssenceLogged(null, level, pos, state)) {
                 cir.setReturnValue(true);
+            } else if (ModConfigs.allowReplaceEssenceSource && EssenceLogManager.isEssenceLogged(level, pos)) {
+                cir.setReturnValue(true);
             }
         } else if (fluid == Fluids.WATER && EssenceLogManager.isEssenceLogged(level, pos)) {
             cir.setReturnValue(false);
@@ -99,6 +105,27 @@ public abstract class BucketItemMixin extends Item {
             return;
         }
         BlockState state = level.getBlockState(pos);
+        // 1. Protect already-placed Essence source block (LEVEL == 0) from being swallowed (or replace if configured)
+        if (state.is(ModBlocks.ESSENCE_FLUID_BLOCK.get())
+                && state.hasProperty(LiquidBlock.LEVEL)
+                && state.getValue(LiquidBlock.LEVEL) == 0) {
+            if (!ModConfigs.allowReplaceEssenceSource) {
+                cir.setReturnValue(false);
+            } else {
+                cir.setReturnValue(EssenceLiquidBlock.replaceSourceAt(player, level, pos));
+            }
+            return;
+        }
+        // 2. Protect already Essence-logged vanilla block (or replace if configured)
+        if (EssenceLogManager.isEssenceLogged(level, pos)) {
+            if (!ModConfigs.allowReplaceEssenceSource) {
+                cir.setReturnValue(false);
+            } else {
+                cir.setReturnValue(EssenceLogManager.replaceFromBucket(player, level, pos, state));
+            }
+            return;
+        }
+        // 3. Pour into an empty vanilla waterloggable block
         if (EssenceLogHelper.canBeEssenceLogged(player, level, pos, state)) {
             if (EssenceLogManager.placeFromBucket(player, level, pos, state)) {
                 cir.setReturnValue(true);

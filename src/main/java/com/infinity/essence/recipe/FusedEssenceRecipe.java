@@ -1,5 +1,6 @@
 package com.infinity.essence.recipe;
 
+import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.data.EssenceEntry;
 import com.infinity.essence.item.EssenceBucketItem;
 import com.infinity.essence.item.FusedEssenceBucketItem;
@@ -36,7 +37,7 @@ public class FusedEssenceRecipe extends CustomRecipe {
 
             if (stack.getItem() instanceof EssenceBucketItem && EssenceBucketItem.hasBoundTarget(stack)) {
                 EssenceEntry entry = toEntry(stack);
-                if (entry == null) return false;
+                if (entry == null || isBlacklisted(entry)) return false;
                 merged.putIfAbsent(entry.canonicalItemId(), entry);
                 bucketCount++;
             } else if (stack.getItem() instanceof FusedEssenceBucketItem fused
@@ -44,7 +45,9 @@ public class FusedEssenceRecipe extends CustomRecipe {
                 List<EssenceEntry> stored = FusedEssenceBucketItem.getRawStoredEntries(stack);
                 if (stored.isEmpty()) return false;
                 for (EssenceEntry entry : stored) {
-                    merged.putIfAbsent(entry.canonicalItemId(), entry);
+                    if (!isBlacklisted(entry)) {
+                        merged.putIfAbsent(entry.canonicalItemId(), entry);
+                    }
                 }
                 bucketCount++;
             } else {
@@ -64,13 +67,15 @@ public class FusedEssenceRecipe extends CustomRecipe {
 
             if (stack.getItem() instanceof EssenceBucketItem && EssenceBucketItem.hasBoundTarget(stack)) {
                 EssenceEntry entry = toEntry(stack);
-                if (entry != null) {
+                if (entry != null && !isBlacklisted(entry)) {
                     merged.putIfAbsent(entry.canonicalItemId(), entry);
                 }
             } else if (stack.getItem() instanceof FusedEssenceBucketItem fused
                     && fused.getTier() == FusedEssenceBucketItem.Tier.FUSED) {
                 for (EssenceEntry entry : FusedEssenceBucketItem.getRawStoredEntries(stack)) {
-                    merged.putIfAbsent(entry.canonicalItemId(), entry);
+                    if (!isBlacklisted(entry)) {
+                        merged.putIfAbsent(entry.canonicalItemId(), entry);
+                    }
                 }
             }
         }
@@ -79,6 +84,11 @@ public class FusedEssenceRecipe extends CustomRecipe {
             return ItemStack.EMPTY;
         }
         return FusedEssenceBucketItem.createFusedBucket(new ArrayList<>(merged.values()));
+    }
+
+    private static boolean isBlacklisted(EssenceEntry entry) {
+        return ModConfigs.enableBlacklist
+                && (ModConfigs.isBlacklisted(entry.id()) || ModConfigs.isBlacklisted(entry.canonicalItemId()));
     }
 
     private static EssenceEntry toEntry(ItemStack stack) {
