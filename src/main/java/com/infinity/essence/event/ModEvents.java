@@ -132,7 +132,7 @@ public class ModEvents {
         }
         event.setOutput(output);
         event.setMaterialCost(1);
-        event.setCost(cost);
+        event.setCost(Math.min(39, cost));
     }
 
     @SubscribeEvent

@@ -4,7 +4,7 @@ license="MIT"
 
 [[mods]]
 modId="infinity_essence"
-version="2.5.4"
+version="2.5.5"
 displayName="原液桶 (Infinity Essence)"
 logoFile="logo.png"
 logoBlur=false

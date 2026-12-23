@@ -323,9 +323,12 @@ public final class EnchantedBookEssenceHelper {
         for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchsA.entrySet()) {
             Holder<Enchantment> holder = entry.getKey();
             int curLevel = entry.getIntValue();
-            int maxLevel = holder.value().getMaxLevel();
+            int vanillaMax = holder.value().getMaxLevel();
+            int effectiveMax = (ModConfigs.allowExceedMaxEnchantmentLevel && vanillaMax > 1)
+                    ? Math.min(255, Math.max(vanillaMax, ModConfigs.enchantedBookUpgradeMaxLevel))
+                    : vanillaMax;
             int newLevel = curLevel;
-            if (curLevel < maxLevel) {
+            if (curLevel < effectiveMax) {
                 newLevel = curLevel + 1;
                 anyUpgraded = true;
             }
