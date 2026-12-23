@@ -41,7 +41,7 @@
   "tooltip.infinity_essence.fused.current": "当前原液：%s（%s / %s）",
   "tooltip.infinity_essence.fused.poured_count": "已倒出记录：%s 种",
   "tooltip.infinity_essence.fused.empty_hint": "当前为空容器：右键任意原液源头即可重新装满（已保留全部清单）",
-  "tooltip.infinity_essence.fused.tier_fused": "工作台可继续融合其他原液桶；8 个无重复(≥2种)融合桶 + 下界之星 → 终极融合原液桶",
+  "tooltip.infinity_essence.fused.tier_fused": "工作台可继续融合其他原液桶；四周 8 个无重复(≥%s种)融合桶 + 中心「%s」→ 终极融合原液桶",
   "tooltip.infinity_essence.fused.tier_ultimate": "收录生存可获取的全物品，支持按创造物品栏排序与搜索切换",
   "tooltip.infinity_essence.fused.tier_creative": "创造专属：首项为空桶（收取任意液体入背包），其余原液可无限倒出",
   "tooltip.infinity_essence.fused.controls_scroll": "手持蹲下 + 鼠标滚轮：快速切换上下一个原液",
@@ -238,7 +238,10 @@
 
   "infinity_essence.configuration.fused": "6. 融合原液桶设置",
   "infinity_essence.configuration.fusedPourMode": "融合桶倒出后行为",
-  "infinity_essence.configuration.ultimateMinEntriesPerBucket": "终极融合桶单桶最少融合数",
+  "infinity_essence.configuration.ultimateMinEntriesPerBucket": "终极融合桶单桶最少融合数（2~1024）",
+  "infinity_essence.configuration.ultimateMinEntriesPerBucket.tooltip": "合成「终极融合原液桶」时，四周 8 个融合原液桶各自至少需要包含的不同原液数量（默认 9，范围 2~1024，且 8 个桶内物品不可重复）。",
+  "infinity_essence.configuration.ultimateCenterItem": "终极融合桶中心催化物品",
+  "infinity_essence.configuration.ultimateCenterItem.tooltip": "合成「终极融合原液桶」时 3×3 工作台正中心放置的物品 ID（默认 minecraft:nether_star），支持任意模组物品 ID 或 #命名空间:标签。",
 
   "infinity_essence.configuration.visual": "7. 视觉与配色主题",
   "infinity_essence.configuration.colorTheme": "液体与字体配色主题",

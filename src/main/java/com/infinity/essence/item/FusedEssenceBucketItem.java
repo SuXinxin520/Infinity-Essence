@@ -496,12 +496,18 @@ public class FusedEssenceBucketItem extends BucketItem {
                     .withStyle(ChatFormatting.YELLOW));
         }
 
-        String tierHintKey = switch (tier) {
-            case FUSED -> "tooltip.infinity_essence.fused.tier_fused";
-            case ULTIMATE_SURVIVAL -> "tooltip.infinity_essence.fused.tier_ultimate";
-            case ULTIMATE_CREATIVE -> "tooltip.infinity_essence.fused.tier_creative";
-        };
-        tooltip.add(Component.translatable(tierHintKey).withStyle(ChatFormatting.LIGHT_PURPLE));
+        if (tier == Tier.FUSED) {
+            tooltip.add(Component.translatable(
+                            "tooltip.infinity_essence.fused.tier_fused",
+                            ModConfigs.ultimateMinEntriesPerBucket,
+                            ModConfigs.getUltimateCenterItemDisplayName())
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+        } else {
+            String tierHintKey = (tier == Tier.ULTIMATE_SURVIVAL)
+                    ? "tooltip.infinity_essence.fused.tier_ultimate"
+                    : "tooltip.infinity_essence.fused.tier_creative";
+            tooltip.add(Component.translatable(tierHintKey).withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
         tooltip.add(Component.translatable("tooltip.infinity_essence.fused.controls_scroll")
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.infinity_essence.fused.controls_gui")

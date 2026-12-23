@@ -41,7 +41,7 @@
   "tooltip.infinity_essence.fused.current": "Selected: %s (%s / %s)",
   "tooltip.infinity_essence.fused.poured_count": "Already poured: %s",
   "tooltip.infinity_essence.fused.empty_hint": "Empty vessel: right-click any Essence source to refill (entries preserved)",
-  "tooltip.infinity_essence.fused.tier_fused": "Combine more buckets anytime; 8 unique (2+) Fused Buckets + Nether Star -> Ultimate",
+  "tooltip.infinity_essence.fused.tier_fused": "Combine more buckets anytime; 8 unique (%s+) Fused Buckets around center [%s] -> Ultimate",
   "tooltip.infinity_essence.fused.tier_ultimate": "Contains all survival-obtainable items, sorted by Creative Inventory",
   "tooltip.infinity_essence.fused.tier_creative": "Creative-only: slot 1 scoops any fluid into inventory; all Essence pours infinitely",
   "tooltip.infinity_essence.fused.controls_scroll": "Sneak + Mouse Wheel: cycle Essence entries",
@@ -238,7 +238,10 @@
 
   "infinity_essence.configuration.fused": "6. Fused Essence Buckets",
   "infinity_essence.configuration.fusedPourMode": "Fused Bucket Pour Mode",
-  "infinity_essence.configuration.ultimateMinEntriesPerBucket": "Min Entries Per Bucket for Ultimate",
+  "infinity_essence.configuration.ultimateMinEntriesPerBucket": "Min Entries Per Bucket for Ultimate (2-1024)",
+  "infinity_essence.configuration.ultimateMinEntriesPerBucket.tooltip": "Minimum number of distinct Essences required inside each of the 8 surrounding Fused Buckets (default 9, range 2-1024, zero duplicates across all 8).",
+  "infinity_essence.configuration.ultimateCenterItem": "Ultimate Recipe Center Catalyst Item",
+  "infinity_essence.configuration.ultimateCenterItem.tooltip": "Item ID (e.g. minecraft:nether_star) or #namespace:tag placed in the exact center of the 3x3 grid when crafting the Ultimate Fused Essence Bucket.",
 
   "infinity_essence.configuration.visual": "7. Visual Theme",
   "infinity_essence.configuration.colorTheme": "Liquid & Text Color Theme",
