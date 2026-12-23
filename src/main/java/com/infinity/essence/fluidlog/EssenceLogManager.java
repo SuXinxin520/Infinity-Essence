@@ -236,6 +236,7 @@ public final class EssenceLogManager {
             }
             sl.getChunkSource().getLightEngine().checkBlock(pos);
             sl.scheduleTick(pos, ModFluids.ESSENCE_SOURCE.get(), ModFluids.ESSENCE_SOURCE.get().getTickDelay(sl));
+            EssenceFluid.propagateBoundDataFromSource(sl, pos, entry.boundBlockId(), entry.boundItemId(), entry.boundExtraNbt());
             if (syncToClients) {
                 ModNetworking.sendToTrackingChunk(sl, cp, new EssenceLoggedBlockSyncPacket(pos.immutable(), entry));
             }

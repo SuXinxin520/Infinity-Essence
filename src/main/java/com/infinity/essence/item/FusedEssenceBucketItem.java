@@ -99,6 +99,32 @@ public class FusedEssenceBucketItem extends BucketItem {
         return stack;
     }
 
+    public static ItemStack createSoulBoundCreativeUltimate() {
+        ItemStack stack = new ItemStack(ModItems.CREATIVE_ULTIMATE_ESSENCE_BUCKET.get());
+        ModItemTags.setBoolean(stack, ModItemTags.TAG_SOUL_BOUND, true);
+        ModItemTags.setBoolean(stack, ModItemTags.TAG_EMPTY_VOID_MODE, false);
+        return stack;
+    }
+
+    public static boolean isSoulBound(ItemStack stack) {
+        return stack.getItem() instanceof FusedEssenceBucketItem fused
+                && fused.tier == Tier.ULTIMATE_CREATIVE
+                && ModItemTags.getBoolean(stack, ModItemTags.TAG_SOUL_BOUND);
+    }
+
+    public static boolean isEmptyVoidMode(ItemStack stack) {
+        return isSoulBound(stack) && ModItemTags.getBoolean(stack, ModItemTags.TAG_EMPTY_VOID_MODE);
+    }
+
+    public static boolean toggleEmptyVoidMode(ItemStack stack) {
+        if (!isSoulBound(stack)) {
+            return false;
+        }
+        boolean next = !isEmptyVoidMode(stack);
+        ModItemTags.setBoolean(stack, ModItemTags.TAG_EMPTY_VOID_MODE, next);
+        return next;
+    }
+
     public static boolean isEmptyVessel(ItemStack stack) {
         if (stack.getItem() instanceof FusedEssenceBucketItem fused && fused.tier == Tier.ULTIMATE_CREATIVE) {
             return false;
@@ -186,9 +212,6 @@ public class FusedEssenceBucketItem extends BucketItem {
     }
 
     private static boolean isEntryBlacklisted(EssenceEntry entry) {
-        if (!ModConfigs.enableBlacklist) {
-            return false;
-        }
         return ModConfigs.isBlacklisted(entry.id()) || ModConfigs.isBlacklisted(entry.canonicalItemId());
     }
 
@@ -196,7 +219,7 @@ public class FusedEssenceBucketItem extends BucketItem {
         List<EssenceEntry> base = switch (tier) {
             case FUSED -> {
                 List<EssenceEntry> raw = getRawStoredEntries(stack);
-                if (!ModConfigs.enableBlacklist || raw.isEmpty()) {
+                if (raw.isEmpty()) {
                     yield raw;
                 }
                 List<EssenceEntry> filtered = new ArrayList<>(raw.size());
@@ -333,10 +356,11 @@ public class FusedEssenceBucketItem extends BucketItem {
             if (hitResult.getType() == HitResult.Type.BLOCK) {
                 BlockPos hitPos = hitResult.getBlockPos();
                 if (level.mayInteract(player, hitPos)) {
+                    boolean suppressAddToInventory = player.getAbilities().instabuild || isEmptyVoidMode(stack);
                     if (EssenceLogManager.isEssenceLogged(level, hitPos)) {
                         ItemStack picked = EssenceLogManager.pickupFromBlock(player, level, hitPos);
                         if (!picked.isEmpty()) {
-                            if (!level.isClientSide && !player.getAbilities().instabuild) {
+                            if (!level.isClientSide && !suppressAddToInventory) {
                                 if (!player.getInventory().add(picked)) {
                                     player.drop(picked, false);
                                 }
@@ -349,7 +373,7 @@ public class FusedEssenceBucketItem extends BucketItem {
                     if (state.getBlock() instanceof BucketPickup bucketPickup) {
                         ItemStack picked = bucketPickup.pickupBlock(level, hitPos, state);
                         if (!picked.isEmpty()) {
-                            if (!level.isClientSide && !player.getAbilities().instabuild) {
+                            if (!level.isClientSide && !suppressAddToInventory) {
                                 if (!player.getInventory().add(picked)) {
                                     player.drop(picked, false);
                                 }
@@ -422,7 +446,8 @@ public class FusedEssenceBucketItem extends BucketItem {
                 if (captured != null && !captured.isEmpty()) {
                     swappedOut = captured;
                 }
-                if (level.getBlockEntity(targetPos) instanceof EssenceFluidBlockEntity be && !be.hasBoundTarget()) {
+                if (level.getBlockEntity(targetPos) instanceof EssenceFluidBlockEntity be
+                        && !be.matchesBoundData(selected.blockIdOrNull(), selected.itemIdOrNull(), selected.extraNbtOrNull())) {
                     be.setBoundData(selected.blockIdOrNull(), selected.itemIdOrNull(), selected.extraNbtOrNull());
                 }
             }

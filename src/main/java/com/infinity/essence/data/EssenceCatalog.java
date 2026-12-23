@@ -106,6 +106,7 @@ public final class EssenceCatalog {
     private static volatile List<EssenceEntry> survivalCatalogCache = null;
     private static volatile List<EssenceEntry> creativeCatalogCache = null;
     private static volatile List<CreativeCategory> creativeCategoriesCache = null;
+    private static volatile @Nullable CreativeCategory opCategoryCache = null;
     private static final Map<SortMode, List<EssenceEntry>> SORTED_SURVIVAL_CACHE = new EnumMap<>(SortMode.class);
     private static final Map<SortMode, List<EssenceEntry>> SORTED_CREATIVE_CACHE = new EnumMap<>(SortMode.class);
 
@@ -116,6 +117,7 @@ public final class EssenceCatalog {
         survivalCatalogCache = null;
         creativeCatalogCache = null;
         creativeCategoriesCache = null;
+        opCategoryCache = null;
         SORTED_SURVIVAL_CACHE.clear();
         SORTED_CREATIVE_CACHE.clear();
     }
@@ -148,6 +150,7 @@ public final class EssenceCatalog {
         LinkedHashSet<Item> survivalItems = new LinkedHashSet<>();
         LinkedHashSet<Item> creativeItems = new LinkedHashSet<>();
         List<CreativeCategory> categories = new ArrayList<>();
+        CreativeCategory opCategory = null;
 
         int orderCounter = 0;
         CreativeModeTab ownTab = ModCreativeTabs.ESSENCE_TAB.isPresent() ? ModCreativeTabs.ESSENCE_TAB.get() : null;
@@ -185,7 +188,7 @@ public final class EssenceCatalog {
                     creativeItems.add(item);
                 }
 
-                if (!isOpTab && !isSpawnEggTab && isSurvivalObtainable(item)) {
+                if (!isOpTab && !isSpawnEggTab && isVanillaSurvivalObtainable(item)) {
                     survivalItems.add(item);
                 }
             }
@@ -199,7 +202,12 @@ public final class EssenceCatalog {
                 if (icon.isEmpty()) {
                     icon = fallbackIcon;
                 }
-                categories.add(new CreativeCategory(tabKey.location(), tab.getDisplayName(), icon, Set.copyOf(tabItemSet)));
+                CreativeCategory cat = new CreativeCategory(tabKey.location(), tab.getDisplayName(), icon, Set.copyOf(tabItemSet));
+                if (isOpTab) {
+                    opCategory = cat;
+                } else {
+                    categories.add(cat);
+                }
             }
         }
 
@@ -212,11 +220,12 @@ public final class EssenceCatalog {
                 if (!ModConfigs.preventEssenceRecursion || !isOwnModItem(item)) {
                     creativeItems.add(item);
                 }
-                if (isSurvivalObtainable(item)) {
+                if (isVanillaSurvivalObtainable(item)) {
                     survivalItems.add(item);
                 }
             }
         } else {
+            Set<Item> opFallbackItems = new HashSet<>();
             for (ResourceLocation id : SURVIVAL_UNOBTAINABLE_IDS) {
                 Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(Items.AIR);
                 if (item != Items.AIR) {
@@ -224,6 +233,29 @@ public final class EssenceCatalog {
                         orderMap.put(item, orderCounter++);
                     }
                     creativeItems.add(item);
+                    opFallbackItems.add(item);
+                }
+            }
+            if (opCategory == null && !opFallbackItems.isEmpty()) {
+                CreativeModeTab opTabRef = BuiltInRegistries.CREATIVE_MODE_TAB.get(CreativeModeTabs.OP_BLOCKS);
+                Component opTitle = opTabRef != null ? opTabRef.getDisplayName() : Component.translatable("itemGroup.op");
+                opCategory = new CreativeCategory(
+                        CreativeModeTabs.OP_BLOCKS.location(),
+                        opTitle,
+                        new ItemStack(Items.COMMAND_BLOCK),
+                        Set.copyOf(opFallbackItems)
+                );
+            }
+        }
+
+        if (!ModConfigs.survivalUltimateWhitelist.isEmpty()) {
+            for (ResourceLocation wlId : ModConfigs.survivalUltimateWhitelist) {
+                Item item = BuiltInRegistries.ITEM.getOptional(wlId).orElse(Items.AIR);
+                if (item != Items.AIR && isWhitelistItemAllowed(item)) {
+                    if (!orderMap.containsKey(item)) {
+                        orderMap.put(item, orderCounter++);
+                    }
+                    survivalItems.add(item);
                 }
             }
         }
@@ -253,23 +285,44 @@ public final class EssenceCatalog {
         survivalCatalogCache = List.copyOf(survivalList);
         creativeCatalogCache = List.copyOf(creativeList);
         creativeCategoriesCache = List.copyOf(categories);
+        opCategoryCache = opCategory;
     }
 
-    private static boolean isSurvivalObtainable(Item item) {
+    private static boolean isVanillaSurvivalObtainable(Item item) {
         if (item == Items.AIR) return false;
         if (item instanceof SpawnEggItem) return false;
         if (ModConfigs.preventEssenceRecursion && isOwnModItem(item)) return false;
 
         ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
+        if (!"minecraft".equals(itemId.getNamespace())) return false;
         if (SURVIVAL_UNOBTAINABLE_IDS.contains(itemId)) return false;
         if (ModConfigs.isBlacklisted(itemId)) return false;
 
         if (EssenceEntry.shouldTreatAsPlaceableBlock(item)) {
             ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(((net.minecraft.world.item.BlockItem) item).getBlock());
+            if (!"minecraft".equals(blockId.getNamespace())) return false;
             if (SURVIVAL_UNOBTAINABLE_IDS.contains(blockId)) return false;
             if (ModConfigs.isBlacklisted(blockId)) return false;
         }
         return true;
+    }
+
+    private static boolean isWhitelistItemAllowed(Item item) {
+        if (item == Items.AIR) return false;
+        if (ModConfigs.preventEssenceRecursion && isOwnModItem(item)) return false;
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
+        if (ModConfigs.isBlacklisted(itemId)) return false;
+        if (EssenceEntry.shouldTreatAsPlaceableBlock(item)) {
+            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(((net.minecraft.world.item.BlockItem) item).getBlock());
+            if (ModConfigs.isBlacklisted(blockId)) return false;
+        }
+        return true;
+    }
+
+    @Nullable
+    public static CreativeCategory getOpCategory(@Nullable HolderLookup.Provider registries) {
+        ensureBuilt(registries);
+        return opCategoryCache;
     }
 
     public static List<EssenceEntry> getSurvivalCatalog(@Nullable HolderLookup.Provider registries) {

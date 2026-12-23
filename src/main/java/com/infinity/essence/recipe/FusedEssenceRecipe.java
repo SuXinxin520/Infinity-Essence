@@ -87,8 +87,7 @@ public class FusedEssenceRecipe extends CustomRecipe {
     }
 
     private static boolean isBlacklisted(EssenceEntry entry) {
-        return ModConfigs.enableBlacklist
-                && (ModConfigs.isBlacklisted(entry.id()) || ModConfigs.isBlacklisted(entry.canonicalItemId()));
+        return ModConfigs.isBlacklisted(entry.id()) || ModConfigs.isBlacklisted(entry.canonicalItemId());
     }
 
     private static EssenceEntry toEntry(ItemStack stack) {

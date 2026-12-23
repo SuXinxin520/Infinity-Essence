@@ -40,6 +40,14 @@ public class EssenceCrystalBlockEntity extends BlockEntity {
         return boundItemId;
     }
 
+    @Nullable
+    public CompoundTag getBoundExtraNbt() {
+        if (!ModConfigs.shouldPreserveItemNbt(boundItemId) || boundExtraNbt == null) {
+            return null;
+        }
+        return boundExtraNbt.copy();
+    }
+
     public void setBoundItem(@Nullable ResourceLocation itemId, @Nullable CompoundTag extraNbt) {
         this.boundItemId = itemId;
         this.boundExtraNbt = (ModConfigs.shouldPreserveItemNbt(itemId) && extraNbt != null) ? extraNbt.copy() : null;

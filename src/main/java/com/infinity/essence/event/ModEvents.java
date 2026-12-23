@@ -5,40 +5,59 @@ import com.infinity.essence.block.EssenceCrystalBlockEntity;
 import com.infinity.essence.block.EssenceLiquidBlock;
 import com.infinity.essence.command.EssenceCommand;
 import com.infinity.essence.config.ModConfigs;
+import com.infinity.essence.fluidlog.EssenceLogHelper;
 import com.infinity.essence.fluidlog.EssenceLogManager;
 import com.infinity.essence.item.EssenceBucketItem;
+import com.infinity.essence.item.FusedEssenceBucketItem;
 import com.infinity.essence.recipe.EssenceBindingRecipe;
 import com.infinity.essence.registry.ModBlocks;
 import com.infinity.essence.registry.ModFluids;
 import com.infinity.essence.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.item.ItemExpireEvent;
+import net.minecraftforge.event.entity.item.ItemTossEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.level.ChunkWatchEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Mod.EventBusSubscriber(modid = InfinityEssenceMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class ModEvents {
+
+    private static final Map<UUID, List<ItemStack>> SOUL_BOUND_DEATH_STASH = new ConcurrentHashMap<>();
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
@@ -92,12 +111,30 @@ public class ModEvents {
 
     @SubscribeEvent
     public static void onLivingDrops(LivingDropsEvent event) {
+        LivingEntity entity = event.getEntity();
+
+        if (entity instanceof ServerPlayer player && !player.isCreative()) {
+            List<ItemStack> kept = null;
+            Iterator<ItemEntity> it = event.getDrops().iterator();
+            while (it.hasNext()) {
+                ItemEntity drop = it.next();
+                ItemStack st = drop.getItem();
+                if (FusedEssenceBucketItem.isSoulBound(st)) {
+                    if (kept == null) kept = new ArrayList<>();
+                    kept.add(st.copy());
+                    it.remove();
+                }
+            }
+            if (kept != null && !kept.isEmpty()) {
+                SOUL_BOUND_DEATH_STASH.computeIfAbsent(player.getUUID(), k -> new ArrayList<>()).addAll(kept);
+            }
+        }
+
         int multiplier = ModConfigs.hostileDropMultiplier;
         if (!ModConfigs.enableHostileExecution || multiplier == 1) {
             return;
         }
 
-        LivingEntity entity = event.getEntity();
         if (!(entity instanceof Enemy)) return;
 
         Level level = entity.level();
@@ -206,8 +243,109 @@ public class ModEvents {
     }
 
     @SubscribeEvent
+    public static void onPlayerClone(PlayerEvent.Clone event) {
+        if (!event.isWasDeath()) {
+            return;
+        }
+        restoreSoulBoundItems(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        restoreSoulBoundItems(event.getEntity());
+    }
+
+    private static void restoreSoulBoundItems(Player player) {
+        List<ItemStack> stashed = SOUL_BOUND_DEATH_STASH.remove(player.getUUID());
+        if (stashed == null || stashed.isEmpty()) {
+            return;
+        }
+        for (ItemStack stack : stashed) {
+            if (!stack.isEmpty() && !player.getInventory().add(stack)) {
+                ItemStack displaced = player.getInventory().getItem(0);
+                player.getInventory().setItem(0, stack);
+                if (!displaced.isEmpty()) {
+                    player.drop(displaced, false);
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onItemToss(ItemTossEvent event) {
+        Player player = event.getPlayer();
+        if (player == null || player.isCreative()) {
+            return;
+        }
+        ItemStack stack = event.getEntity().getItem();
+        if (FusedEssenceBucketItem.isSoulBound(stack)) {
+            event.setCanceled(true);
+            ItemStack copy = stack.copy();
+            if (!player.getInventory().add(copy)) {
+                int sel = player.getInventory().selected;
+                ItemStack existing = player.getInventory().getItem(sel);
+                player.getInventory().setItem(sel, copy);
+                if (!existing.isEmpty()) {
+                    player.drop(existing, false);
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (event.getEntity() instanceof ItemEntity ie && FusedEssenceBucketItem.isSoulBound(ie.getItem())) {
+            ie.setInvulnerable(true);
+            ie.setUnlimitedLifetime();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onItemExpire(ItemExpireEvent event) {
+        if (FusedEssenceBucketItem.isSoulBound(event.getEntity().getItem())) {
+            event.setExtraLife(6000);
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        Player player = event.getEntity();
+        if (!player.isCreative() && FusedEssenceBucketItem.isSoulBound(player.getItemInHand(event.getHand()))) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
+        Player player = event.getEntity();
+        if (!player.isCreative() && FusedEssenceBucketItem.isSoulBound(player.getItemInHand(event.getHand()))) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        Player player = event.getEntity();
+        if (player.isCreative()) {
+            return;
+        }
+        ItemStack held = player.getItemInHand(event.getHand());
+        if (!FusedEssenceBucketItem.isSoulBound(held)) {
+            return;
+        }
+        BlockState state = event.getLevel().getBlockState(event.getPos());
+        ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        boolean isFluidTank = "create".equals(blockId.getNamespace()) && blockId.getPath().contains("fluid_tank");
+        if (!isFluidTank && !EssenceLogHelper.canBeEssenceLogged(player, event.getLevel(), event.getPos(), state)) {
+            event.setUseBlock(Event.Result.DENY);
+        }
+    }
+
+    @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         EssenceLiquidBlock.clearAllTrackers();
         EssenceLogManager.clearAllServerCaches();
+        SOUL_BOUND_DEATH_STASH.clear();
     }
 }

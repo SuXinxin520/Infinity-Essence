@@ -25,6 +25,7 @@ public record FusedBucketActionPacket(
     public static final int ACTION_SELECT = 1;
     public static final int ACTION_SORT = 2;
     public static final int ACTION_TOGGLE_FAVORITE = 3;
+    public static final int ACTION_TOGGLE_EMPTY_VOID_MODE = 4;
 
     private static final ResourceLocation EMPTY_ID = new ResourceLocation("minecraft", "air");
 
@@ -42,6 +43,10 @@ public record FusedBucketActionPacket(
 
     public static FusedBucketActionPacket toggleFavorite(boolean mainHand, ResourceLocation canonicalItemId) {
         return new FusedBucketActionPacket(mainHand, ACTION_TOGGLE_FAVORITE, 0, false, canonicalItemId, "");
+    }
+
+    public static FusedBucketActionPacket toggleEmptyVoidMode(boolean mainHand) {
+        return new FusedBucketActionPacket(mainHand, ACTION_TOGGLE_EMPTY_VOID_MODE, 0, false, EMPTY_ID, "");
     }
 
     public static void encode(FusedBucketActionPacket pkt, FriendlyByteBuf buf) {
@@ -98,6 +103,12 @@ public record FusedBucketActionPacket(
                 case ACTION_TOGGLE_FAVORITE -> {
                     FusedEssenceBucketItem.toggleFavorite(stack, pkt.targetId);
                     player.getInventory().setChanged();
+                }
+                case ACTION_TOGGLE_EMPTY_VOID_MODE -> {
+                    if (FusedEssenceBucketItem.isSoulBound(stack)) {
+                        FusedEssenceBucketItem.toggleEmptyVoidMode(stack);
+                        player.getInventory().setChanged();
+                    }
                 }
                 default -> {}
             }

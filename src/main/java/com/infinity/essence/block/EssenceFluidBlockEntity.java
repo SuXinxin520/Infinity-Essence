@@ -4,6 +4,8 @@ import com.infinity.essence.InfinityEssenceMod;
 import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.data.EssenceEntry;
 import com.infinity.essence.data.EssenceWaypointData;
+import com.infinity.essence.data.EssenceWorldState;
+import com.infinity.essence.fluid.EssenceFluid;
 import com.infinity.essence.fluidlog.EssenceLogEntry;
 import com.infinity.essence.fluidlog.EssenceLogManager;
 import com.infinity.essence.item.FusedEssenceBucketItem;
@@ -49,6 +51,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 
 public class EssenceFluidBlockEntity extends BlockEntity {
 
@@ -192,6 +196,20 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         return boundExtraNbt.copy();
     }
 
+    public boolean matchesBoundData(@Nullable ResourceLocation blockId,
+                                    @Nullable ResourceLocation itemId,
+                                    @Nullable CompoundTag extraNbt) {
+        if (!Objects.equals(this.boundBlockId, blockId) || !Objects.equals(this.boundItemId, itemId)) {
+            return false;
+        }
+        boolean allowNbt = (blockId != null && ModConfigs.shouldPreserveBlockNbt(blockId))
+                || (itemId != null && ModConfigs.shouldPreserveItemNbt(itemId));
+        if (!allowNbt) {
+            return true;
+        }
+        return Objects.equals(this.boundExtraNbt, extraNbt);
+    }
+
     public void setBoundData(@Nullable ResourceLocation blockId,
                              @Nullable ResourceLocation itemId,
                              @Nullable CompoundTag extraNbt) {
@@ -204,9 +222,12 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         setChanged();
         if (level instanceof ServerLevel sl) {
             BlockState state = getBlockState();
-            if (this.specialType == SpecialType.ENDER_PEARL
-                    && state.hasProperty(LiquidBlock.LEVEL) && state.getValue(LiquidBlock.LEVEL) == 0) {
+            boolean isSource = state.hasProperty(LiquidBlock.LEVEL) && state.getValue(LiquidBlock.LEVEL) == 0;
+            if (this.specialType == SpecialType.ENDER_PEARL && isSource) {
                 EssenceWaypointData.get(sl.getServer()).ensureWaypoint(sl, worldPosition);
+            }
+            if (isSource) {
+                EssenceFluid.propagateBoundDataFromSource(sl, worldPosition, this.boundBlockId, this.boundItemId, this.boundExtraNbt);
             }
             level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
@@ -220,9 +241,9 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         setChanged();
         if (level instanceof ServerLevel sl) {
             BlockState state = getBlockState();
-            if (this.specialType == SpecialType.ENDER_PEARL
-                    && state.hasProperty(LiquidBlock.LEVEL) && state.getValue(LiquidBlock.LEVEL) == 0) {
-                EssenceWaypointData.get(sl.getServer()).ensureWaypoint(sl, worldPosition);
+            boolean isSource = state.hasProperty(LiquidBlock.LEVEL) && state.getValue(LiquidBlock.LEVEL) == 0;
+            if (isSource) {
+                EssenceFluid.propagateBoundDataFromSource(sl, worldPosition, null, null, null);
             }
             level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
@@ -310,6 +331,11 @@ public class EssenceFluidBlockEntity extends BlockEntity {
             return;
         }
 
+        EssenceWorldState worldState = EssenceWorldState.get(level.getServer());
+        if (worldState.isGlobalCompleted()) {
+            return;
+        }
+
         BlockPos nePos = nwPos.offset(2, 0, 0);
         BlockPos swPos = nwPos.offset(0, 0, 2);
         BlockPos sePos = nwPos.offset(2, 0, 2);
@@ -331,27 +357,59 @@ public class EssenceFluidBlockEntity extends BlockEntity {
             return;
         }
 
-        ItemEntity grassEntity = null;
-        ItemEntity ultimateEntity = null;
+        List<ItemEntity> grassEntities = new ArrayList<>();
+        List<ItemEntity> ultimateEntities = new ArrayList<>();
 
         for (ItemEntity entity : items) {
             ItemStack stack = entity.getItem();
             if (stack.isEmpty()) continue;
 
-            if (grassEntity == null && stack.is(Items.GRASS_BLOCK)) {
-                grassEntity = entity;
-            } else if (ultimateEntity == null && stack.is(ModItems.ULTIMATE_ESSENCE_BUCKET.get())
+            if (stack.is(Items.GRASS_BLOCK)) {
+                grassEntities.add(entity);
+            } else if (stack.is(ModItems.ULTIMATE_ESSENCE_BUCKET.get())
                     && stack.getItem() instanceof FusedEssenceBucketItem fused
                     && !FusedEssenceBucketItem.isEmptyVessel(stack)
                     && FusedEssenceBucketItem.getPouredIds(stack).isEmpty()) {
                 EssenceEntry selected = fused.getSelectedEntry(stack, level.registryAccess());
                 if (selected != null && !selected.isBlock() && NETHER_STAR_ID.equals(selected.id())) {
-                    ultimateEntity = entity;
+                    ultimateEntities.add(entity);
                 }
             }
         }
 
-        if (grassEntity == null || ultimateEntity == null) {
+        if (grassEntities.isEmpty() || ultimateEntities.isEmpty()) {
+            return;
+        }
+
+        ItemEntity grassEntity = null;
+        ItemEntity ultimateEntity = null;
+        UUID matchedPlayerId = null;
+
+        outer:
+        for (ItemEntity ue : ultimateEntities) {
+            Entity ueOwner = ue.getOwner();
+            if (!(ueOwner instanceof net.minecraft.world.entity.player.Player uePlayer)) {
+                continue;
+            }
+            UUID ownerId = uePlayer.getUUID();
+            for (ItemEntity ge : grassEntities) {
+                Entity geOwner = ge.getOwner();
+                if (geOwner instanceof net.minecraft.world.entity.player.Player gePlayer
+                        && ownerId.equals(gePlayer.getUUID())) {
+                    grassEntity = ge;
+                    ultimateEntity = ue;
+                    matchedPlayerId = ownerId;
+                    break outer;
+                }
+            }
+        }
+
+        if (grassEntity == null || ultimateEntity == null || matchedPlayerId == null) {
+            return;
+        }
+
+        if (!worldState.recordAttemptAndCheckComplete(
+                matchedPlayerId, level.getGameTime(), grassEntity.getUUID(), ultimateEntity.getUUID())) {
             return;
         }
 
@@ -427,10 +485,12 @@ public class EssenceFluidBlockEntity extends BlockEntity {
         level.playSound(null, centerBlock, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.2f, 0.9f);
 
         ItemEntity reward = new ItemEntity(level, cx, cy + 0.65, cz,
-                new ItemStack(ModItems.CREATIVE_ULTIMATE_ESSENCE_BUCKET.get()));
+                FusedEssenceBucketItem.createSoulBoundCreativeUltimate());
         reward.setDeltaMovement(0.0, 0.28, 0.0);
         reward.setPickUpDelay(20);
         reward.setGlowingTag(true);
+        reward.setInvulnerable(true);
+        reward.setUnlimitedLifetime();
         level.addFreshEntity(reward);
     }
 
