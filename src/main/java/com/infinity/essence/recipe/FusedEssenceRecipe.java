@@ -29,7 +29,7 @@ public class FusedEssenceRecipe extends CustomRecipe {
     @Override
     public boolean matches(CraftingContainer input, Level level) {
         int bucketCount = 0;
-        Map<ResourceLocation, EssenceEntry> merged = new LinkedHashMap<>();
+        Map<String, EssenceEntry> merged = new LinkedHashMap<>();
 
         for (int i = 0; i < input.getContainerSize(); i++) {
             ItemStack stack = input.getItem(i);
@@ -38,7 +38,7 @@ public class FusedEssenceRecipe extends CustomRecipe {
             if (stack.getItem() instanceof EssenceBucketItem && EssenceBucketItem.hasBoundTarget(stack)) {
                 EssenceEntry entry = toEntry(stack);
                 if (entry == null || isBlacklisted(entry)) return false;
-                merged.putIfAbsent(entry.canonicalItemId(), entry);
+                merged.putIfAbsent(entry.dedupKey(), entry);
                 bucketCount++;
             } else if (stack.getItem() instanceof FusedEssenceBucketItem fused
                     && fused.getTier() == FusedEssenceBucketItem.Tier.FUSED) {
@@ -46,7 +46,7 @@ public class FusedEssenceRecipe extends CustomRecipe {
                 if (stored.isEmpty()) return false;
                 for (EssenceEntry entry : stored) {
                     if (!isBlacklisted(entry)) {
-                        merged.putIfAbsent(entry.canonicalItemId(), entry);
+                        merged.putIfAbsent(entry.dedupKey(), entry);
                     }
                 }
                 bucketCount++;
@@ -60,7 +60,7 @@ public class FusedEssenceRecipe extends CustomRecipe {
 
     @Override
     public ItemStack assemble(CraftingContainer input, RegistryAccess registries) {
-        Map<ResourceLocation, EssenceEntry> merged = new LinkedHashMap<>();
+        Map<String, EssenceEntry> merged = new LinkedHashMap<>();
         for (int i = 0; i < input.getContainerSize(); i++) {
             ItemStack stack = input.getItem(i);
             if (stack.isEmpty()) continue;
@@ -68,13 +68,13 @@ public class FusedEssenceRecipe extends CustomRecipe {
             if (stack.getItem() instanceof EssenceBucketItem && EssenceBucketItem.hasBoundTarget(stack)) {
                 EssenceEntry entry = toEntry(stack);
                 if (entry != null && !isBlacklisted(entry)) {
-                    merged.putIfAbsent(entry.canonicalItemId(), entry);
+                    merged.putIfAbsent(entry.dedupKey(), entry);
                 }
             } else if (stack.getItem() instanceof FusedEssenceBucketItem fused
                     && fused.getTier() == FusedEssenceBucketItem.Tier.FUSED) {
                 for (EssenceEntry entry : FusedEssenceBucketItem.getRawStoredEntries(stack)) {
                     if (!isBlacklisted(entry)) {
-                        merged.putIfAbsent(entry.canonicalItemId(), entry);
+                        merged.putIfAbsent(entry.dedupKey(), entry);
                     }
                 }
             }

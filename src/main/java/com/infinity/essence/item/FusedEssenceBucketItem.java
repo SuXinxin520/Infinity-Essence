@@ -158,6 +158,33 @@ public class FusedEssenceBucketItem extends BucketItem {
         return ModItemTags.getEntries(stack);
     }
 
+    public static void setStoredEntries(ItemStack stack, List<EssenceEntry> entries, @Nullable HolderLookup.Provider registries) {
+        List<EssenceEntry> copy = List.copyOf(entries);
+        ModItemTags.setEntries(stack, copy);
+        if (copy.isEmpty()) {
+            ModItemTags.setSelected(stack, null);
+            return;
+        }
+        if (stack.getItem() instanceof FusedEssenceBucketItem fused) {
+            List<EssenceEntry> ordered = fused.getOrderedEntries(stack, registries);
+            if (!ordered.isEmpty()) {
+                EssenceEntry cur = ModItemTags.getSelected(stack);
+                boolean stillValid = false;
+                if (cur != null) {
+                    for (EssenceEntry e : ordered) {
+                        if (e.sameTarget(cur)) {
+                            stillValid = true;
+                            break;
+                        }
+                    }
+                }
+                if (!stillValid) {
+                    ModItemTags.setSelected(stack, ordered.get(0));
+                }
+            }
+        }
+    }
+
     private static boolean isEntryBlacklisted(EssenceEntry entry) {
         if (!ModConfigs.enableBlacklist) {
             return false;
