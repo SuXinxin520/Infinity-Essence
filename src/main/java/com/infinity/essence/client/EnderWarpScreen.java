@@ -33,6 +33,9 @@ public class EnderWarpScreen extends Screen {
 
     private static final UUID NIL_UUID = new UUID(0L, 0L);
 
+    private static final ResourceLocation VANILLA_WIDGETS =
+            new ResourceLocation("minecraft", "textures/gui/widgets.png");
+
     private static final int PANEL_W = 256;
     private static final int PANEL_H = 228;
     private static final int ROWS_PER_PAGE = 5;
@@ -327,7 +330,7 @@ public class EnderWarpScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics guiGraphics) {
-        guiGraphics.fill(0, 0, this.width, this.height, 0x80101010);
+        super.renderBackground(guiGraphics);
         FusedEssenceScreen.drawVanillaPanel(guiGraphics, leftPos, topPos, PANEL_W, PANEL_H);
     }
 
@@ -387,10 +390,27 @@ public class EnderWarpScreen extends Screen {
                 return;
             }
         }
+        if (this.searchBox != null && this.searchBox.isMouseOver(mouseX, mouseY) && !this.searchBox.getValue().isEmpty()) {
+            guiGraphics.renderTooltip(this.font,
+                    Component.translatable("screen.infinity_essence.fused.search_right_click_clear")
+                            .withStyle(ChatFormatting.GRAY),
+                    mouseX, mouseY);
+        }
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 1 && this.searchBox != null && this.searchBox.isMouseOver(mouseX, mouseY)) {
+            if (!this.searchBox.getValue().isEmpty()) {
+                this.searchBox.setValue("");
+                this.currentPage = 0;
+                refreshList();
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+            }
+            this.searchBox.setFocused(true);
+            this.setFocused(this.searchBox);
+            return true;
+        }
         if (this.renameBox != null && !this.renameBox.isMouseOver(mouseX, mouseY)) {
             this.renameBox.setFocused(false);
         }
@@ -450,17 +470,19 @@ public class EnderWarpScreen extends Screen {
             int w = getWidth();
             int h = getHeight();
 
-            int border = (this.active && this.isHoveredOrFocused()) ? 0xFFFFFFFF : 0xFF000000;
-            int bg = !this.active ? 0xFF6B6B6B : (this.isHoveredOrFocused() ? 0xFF9E9E9E : 0xFF8B8B8B);
-            int hi = !this.active ? 0xFF7A7A7A : 0xFFBDBDBD;
-            int sh = !this.active ? 0xFF4A4A4A : 0xFF555555;
+            // Sample genuine vanilla widgets.png button corners (200x20 button strip at v=46/66/86)
+            int v = !this.active ? 46 : (this.isHoveredOrFocused() ? 86 : 66);
+            int leftW = w / 2;
+            int rightW = w - leftW;
+            int topH = h / 2;
+            int botH = h - topH;
 
-            guiGraphics.fill(x, y, x + w, y + h, border);
-            guiGraphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, bg);
-            guiGraphics.fill(x + 1, y + 1, x + w - 2, y + 2, hi);
-            guiGraphics.fill(x + 1, y + 1, x + 2, y + h - 2, hi);
-            guiGraphics.fill(x + 2, y + h - 2, x + w - 1, y + h - 1, sh);
-            guiGraphics.fill(x + w - 2, y + 2, x + w - 1, y + h - 1, sh);
+            guiGraphics.setColor(1.0f, 1.0f, 1.0f, this.alpha);
+            guiGraphics.blit(VANILLA_WIDGETS, x, y, 0, v, leftW, topH, 256, 256);
+            guiGraphics.blit(VANILLA_WIDGETS, x + leftW, y, 200 - rightW, v, rightW, topH, 256, 256);
+            guiGraphics.blit(VANILLA_WIDGETS, x, y + topH, 0, v + 20 - botH, leftW, botH, 256, 256);
+            guiGraphics.blit(VANILLA_WIDGETS, x + leftW, y + topH, 200 - rightW, v + 20 - botH, rightW, botH, 256, 256);
+            guiGraphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 
             // Pixel-crisp centered triangle arrow (▲ or ▼)
             int arrowColor = this.active ? (this.isHoveredOrFocused() ? 0xFFFFFFA0 : 0xFFFFFFFF) : 0xFFA0A0A0;

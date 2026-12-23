@@ -100,6 +100,15 @@ public final class EssenceCatalog {
             Set<Item> items
     ) {}
 
+    public record TabGroup(
+            CreativeCategory primary,
+            List<CreativeCategory> subTabs
+    ) {
+        public boolean hasSubTabs() {
+            return subTabs.size() > 1;
+        }
+    }
+
     private static final Collator CHINA_COLLATOR = Collator.getInstance(Locale.CHINA);
 
     private static volatile Map<Item, Integer> creativeOrderCache = null;
@@ -155,14 +164,19 @@ public final class EssenceCatalog {
         int orderCounter = 0;
         CreativeModeTab ownTab = ModCreativeTabs.ESSENCE_TAB.isPresent() ? ModCreativeTabs.ESSENCE_TAB.get() : null;
 
+        LinkedHashSet<CreativeModeTab> allCategoryTabs = new LinkedHashSet<>();
         for (CreativeModeTab tab : CreativeModeTabs.allTabs()) {
-            if (tab.getType() != CreativeModeTab.Type.CATEGORY) {
-                continue;
+            if (tab.getType() == CreativeModeTab.Type.CATEGORY && tab != ownTab) {
+                allCategoryTabs.add(tab);
             }
-            if (tab == ownTab) {
-                continue;
+        }
+        for (CreativeModeTab tab : BuiltInRegistries.CREATIVE_MODE_TAB) {
+            if (tab.getType() == CreativeModeTab.Type.CATEGORY && tab != ownTab) {
+                allCategoryTabs.add(tab);
             }
+        }
 
+        for (CreativeModeTab tab : allCategoryTabs) {
             ResourceKey<CreativeModeTab> tabKey = BuiltInRegistries.CREATIVE_MODE_TAB.getResourceKey(tab).orElse(null);
             boolean isOpTab = tabKey != null && tabKey.equals(CreativeModeTabs.OP_BLOCKS);
             boolean isSpawnEggTab = tabKey != null && tabKey.equals(CreativeModeTabs.SPAWN_EGGS);
@@ -358,6 +372,135 @@ public final class EssenceCatalog {
             }
         }
         return matched;
+    }
+
+    public static List<TabGroup> getGroupedCategoriesForEntries(List<EssenceEntry> entries,
+                                                                @Nullable HolderLookup.Provider registries) {
+        List<CreativeCategory> flat = getCategoriesForEntries(entries, registries);
+        if (flat.isEmpty()) {
+            return List.of();
+        }
+
+        Set<String> presentModNamespaces = new HashSet<>();
+        for (CreativeCategory cat : flat) {
+            String ns = cat.id().getNamespace();
+            if (!"minecraft".equals(ns)) {
+                presentModNamespaces.add(ns);
+            }
+        }
+
+        List<TabGroup> result = new ArrayList<>();
+        Map<String, List<CreativeCategory>> familyBuckets = new java.util.LinkedHashMap<>();
+        Map<String, Integer> familyResultIndex = new HashMap<>();
+
+        for (CreativeCategory cat : flat) {
+            String ns = cat.id().getNamespace();
+            if ("minecraft".equals(ns)) {
+                result.add(new TabGroup(cat, List.of(cat)));
+                continue;
+            }
+
+            String family = resolveModFamilyKey(ns, presentModNamespaces);
+            List<CreativeCategory> groupList = familyBuckets.get(family);
+            if (groupList == null) {
+                groupList = new ArrayList<>();
+                groupList.add(cat);
+                familyBuckets.put(family, groupList);
+                familyResultIndex.put(family, result.size());
+                result.add(null);
+            } else {
+                groupList.add(cat);
+            }
+        }
+
+        for (Map.Entry<String, List<CreativeCategory>> e : familyBuckets.entrySet()) {
+            String family = e.getKey();
+            List<CreativeCategory> subs = e.getValue();
+            int primaryIdx = findPrimaryTabIndex(family, subs);
+            if (primaryIdx > 0) {
+                CreativeCategory primary = subs.remove(primaryIdx);
+                subs.add(0, primary);
+            }
+            result.set(familyResultIndex.get(family), new TabGroup(subs.get(0), List.copyOf(subs)));
+        }
+        return result;
+    }
+
+    private static int findPrimaryTabIndex(String family, List<CreativeCategory> subs) {
+        for (int i = 0; i < subs.size(); i++) {
+            String ns = subs.get(i).id().getNamespace();
+            if (ns.equals(family)) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    private static String resolveModFamilyKey(String ns, Set<String> presentNamespaces) {
+        if (ns.equals("create") || ns.startsWith("create_") || ns.startsWith("create")
+                || ns.equals("railways") || ns.equals("flywheel") || ns.equals("copycats")
+                || ns.equals("bellsandwhistles") || ns.equals("interiors") || ns.equals("tfmg")
+                || ns.equals("sliceanddice") || ns.equals("design_decor")) {
+            return "create";
+        }
+        if (ns.equals("farmersdelight") || ns.contains("delight")
+                || ns.equals("brewinandchewin") || ns.equals("farm_and_charm")
+                || ns.equals("bountifulfares") || ns.equals("youkaisfeasts")
+                || ns.equals("youkaishomecoming") || ns.equals("crockpot")
+                || ns.equals("cookingforblockheads") || ns.equals("kaleidoscope_cookery")
+                || ns.equals("kaleidoscope_chinesefood") || ns.equals("kaleidoscope_tavern")
+                || ns.equals("kaleidoscope_world_liquor") || ns.equals("kaleidoscope_grilling")) {
+            return presentNamespaces.contains("farmersdelight") ? "farmersdelight" : "delight_family";
+        }
+        if (ns.equals("refinedstorage") || ns.startsWith("refinedstorage")
+                || ns.equals("rsrequestify") || ns.equals("rsinfinitybooster")
+                || ns.equals("extrastorage") || ns.equals("cabletiers") || ns.equals("rebornstorage")) {
+            return "refinedstorage";
+        }
+        if (ns.startsWith("sophisticated")) {
+            return presentNamespaces.contains("sophisticatedbackpacks") ? "sophisticatedbackpacks" : "sophisticated";
+        }
+        if (ns.startsWith("yuushya")) {
+            return "yuushya";
+        }
+        if (ns.equals("automobility") || ns.equals("riautomobility") || ns.equals("moremobility")) {
+            return "automobility";
+        }
+        if (ns.equals("vinery") || ns.equals("bakery") || ns.equals("brewery") || ns.equals("meadow")
+                || ns.equals("beachparty") || ns.equals("candlelight") || ns.equals("herbalbrews")
+                || ns.equals("bloomingnature") || ns.equals("camping") || ns.startsWith("letsdo")) {
+            return "letsdo_family";
+        }
+        if (ns.equals("ae2") || ns.startsWith("ae2") || ns.equals("appmek") || ns.equals("appbot")
+                || ns.equals("megacells") || ns.equals("expatternprovider") || ns.equals("extendedae")) {
+            return "ae2";
+        }
+        if (ns.equals("mekanism") || ns.startsWith("mekanism")) {
+            return "mekanism";
+        }
+        if (ns.startsWith("mcw")) {
+            return "mcw";
+        }
+        if (ns.startsWith("ftb")) {
+            return "ftb";
+        }
+        if (ns.startsWith("xaero")) {
+            return "xaero";
+        }
+        if (ns.startsWith("kaleidoscope")) {
+            return "kaleidoscope";
+        }
+
+        String bestParent = ns;
+        for (String candidate : presentNamespaces) {
+            if (!candidate.equals(ns) && candidate.length() >= 4
+                    && (ns.startsWith(candidate + "_") || ns.startsWith(candidate))) {
+                if (bestParent.equals(ns) || candidate.length() < bestParent.length()) {
+                    bestParent = candidate;
+                }
+            }
+        }
+        return bestParent;
     }
 
     public static int getCreativeOrderIndex(EssenceEntry entry, @Nullable HolderLookup.Provider registries) {
