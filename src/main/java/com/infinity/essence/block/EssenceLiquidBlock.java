@@ -175,19 +175,23 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
     private static boolean essenceMatchesState(Level level, BlockPos essencePos, BlockPos targetPos, BlockState stateToBreak) {
         ResourceLocation boundBlockId = null;
         ResourceLocation boundItemId = null;
+        CompoundTag boundExtraNbt = null;
         if (level.getBlockEntity(essencePos) instanceof EssenceFluidBlockEntity be && be.hasBoundTarget()) {
             boundBlockId = be.getBoundBlockId();
             boundItemId = be.getBoundItemId();
+            boundExtraNbt = be.getBoundExtraNbt();
         } else {
             EssenceLogEntry logged = EssenceLogManager.getEntry(level, essencePos);
             if (logged != null && logged.hasBoundTarget()) {
                 boundBlockId = logged.boundBlockId();
                 boundItemId = logged.boundItemId();
+                boundExtraNbt = logged.boundExtraNbt();
             } else {
                 EssenceFluid.PendingBoundData near = EssenceFluid.findBoundDataNear(level, essencePos, null);
                 if (near != null && near.hasTarget()) {
                     boundBlockId = near.blockId();
                     boundItemId = near.itemId();
+                    boundExtraNbt = near.extraNbt();
                 }
             }
         }
@@ -209,7 +213,13 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
         if (boundItemId != null && ModConfigs.nonBlockMode == ModConfigs.NonBlockMode.CRYSTAL_BLOCK
                 && stateToBreak.is(ModBlocks.ESSENCE_CRYSTAL_BLOCK.get())) {
             if (level.getBlockEntity(targetPos) instanceof EssenceCrystalBlockEntity crystalBe) {
-                return Objects.equals(crystalBe.getBoundItemId(), boundItemId);
+                if (!Objects.equals(crystalBe.getBoundItemId(), boundItemId)) {
+                    return false;
+                }
+                if (ModConfigs.shouldPreserveItemNbt(boundItemId)) {
+                    return Objects.equals(crystalBe.getBoundExtraNbt(), boundExtraNbt);
+                }
+                return true;
             }
         }
         return false;
@@ -220,7 +230,7 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             EssenceFluid.PendingBoundData pending = EssenceFluid.PENDING_BOUND_DATA.get();
             if (pending != null) {
                 if (pending.hasTarget()) {
-                    if (!be.hasBoundTarget()) {
+                    if (!be.matchesBoundData(pending.blockId(), pending.itemId(), pending.extraNbt())) {
                         be.setBoundData(pending.blockId(), pending.itemId(), pending.extraNbt());
                     }
                 } else {
@@ -231,9 +241,10 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             // Only flowing cells (LEVEL > 0) inherit from adjacent bound Essence blocks;
             // source blocks (LEVEL == 0) placed without pending data remain unbound Essence.
             boolean isFlowing = state.hasProperty(LEVEL) && state.getValue(LEVEL) > 0;
-            if (isFlowing && !be.hasBoundTarget()) {
+            if (isFlowing) {
                 EssenceFluid.PendingBoundData near = EssenceFluid.findBoundDataNear(level, pos, null);
-                if (near != null && near.hasTarget()) {
+                if (near != null && near.hasTarget()
+                        && !be.matchesBoundData(near.blockId(), near.itemId(), near.extraNbt())) {
                     be.setBoundData(near.blockId(), near.itemId(), near.extraNbt());
                 }
             }
@@ -945,36 +956,7 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
             } else {
                 be.clearBoundData();
             }
-
-            // Refresh connected flowing Essence cells that belonged to the previous source target
-            java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
-            java.util.HashSet<BlockPos> visited = new java.util.HashSet<>();
-            visited.add(pos);
-            queue.add(pos);
-            int updated = 0;
-            while (!queue.isEmpty() && updated < 64) {
-                BlockPos cur = queue.poll();
-                for (Direction dir : Direction.values()) {
-                    BlockPos adj = cur.relative(dir);
-                    if (!visited.add(adj)) continue;
-                    BlockState adjState = level.getBlockState(adj);
-                    if (adjState.is(ModBlocks.ESSENCE_FLUID_BLOCK.get())
-                            && adjState.hasProperty(LEVEL)
-                            && adjState.getValue(LEVEL) > 0
-                            && level.getBlockEntity(adj) instanceof EssenceFluidBlockEntity adjBe) {
-                        if (Objects.equals(adjBe.getBoundBlockId(), oldBlockId)
-                                && Objects.equals(adjBe.getBoundItemId(), oldItemId)) {
-                            if (newBlockId != null || newItemId != null) {
-                                adjBe.setBoundData(newBlockId, newItemId, newExtraNbt);
-                            } else {
-                                adjBe.clearBoundData();
-                            }
-                            queue.add(adj);
-                            updated++;
-                        }
-                    }
-                }
-            }
+            EssenceFluid.propagateBoundDataFromSource(level, pos, newBlockId, newItemId, newExtraNbt);
         }
         level.playSound(player, pos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1.0F, 1.15F);
         level.playSound(player, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7F, 1.25F);

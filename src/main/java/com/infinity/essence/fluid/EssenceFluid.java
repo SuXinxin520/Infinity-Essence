@@ -18,6 +18,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,6 +27,10 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Objects;
 
 public abstract class EssenceFluid extends BaseFlowingFluid {
 
@@ -139,7 +144,9 @@ public abstract class EssenceFluid extends BaseFlowingFluid {
             }
             super.spreadTo(level, pos, blockState, direction, fluidState);
             if (inherited != null && inherited.hasTarget()
-                    && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && !be.hasBoundTarget()) {
+                    && !fluidState.isSource()
+                    && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be
+                    && !be.matchesBoundData(inherited.blockId(), inherited.itemId(), inherited.extraNbt())) {
                 be.setBoundData(inherited.blockId(), inherited.itemId(), inherited.extraNbt());
             }
         } finally {
@@ -147,6 +154,101 @@ public abstract class EssenceFluid extends BaseFlowingFluid {
                 PENDING_BOUND_DATA.set(previous);
             } else {
                 PENDING_BOUND_DATA.remove();
+            }
+        }
+    }
+
+    @Override
+    public void tick(Level level, BlockPos pos, FluidState state) {
+        super.tick(level, pos, state);
+        if (level.isClientSide || state.isSource()) {
+            return;
+        }
+        BlockState currentBlockState = level.getBlockState(pos);
+        if (!(currentBlockState.getBlock() instanceof EssenceLiquidBlock)
+                || !currentBlockState.hasProperty(LiquidBlock.LEVEL)
+                || currentBlockState.getValue(LiquidBlock.LEVEL) == 0) {
+            return;
+        }
+        if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
+            PendingBoundData upstream = findUpstreamBoundData(level, pos, state.getAmount());
+            if (upstream != null && upstream.hasTarget()
+                    && !be.matchesBoundData(upstream.blockId(), upstream.itemId(), upstream.extraNbt())) {
+                be.setBoundData(upstream.blockId(), upstream.itemId(), upstream.extraNbt());
+            }
+        }
+    }
+
+    @Nullable
+    private static PendingBoundData findUpstreamBoundData(Level level, BlockPos pos, int myAmount) {
+        PendingBoundData fromAbove = readBoundAt(level, pos.above());
+        if (fromAbove != null && fromAbove.hasTarget()) {
+            return fromAbove;
+        }
+        int bestAmount = myAmount;
+        PendingBoundData best = null;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos adj = pos.relative(d);
+            FluidState adjFluid = level.getFluidState(adj);
+            if (!adjFluid.isEmpty() && adjFluid.getType().isSame(level.getFluidState(pos).getType())) {
+                int amt = adjFluid.isSource() ? 9 : adjFluid.getAmount();
+                if (amt > bestAmount) {
+                    PendingBoundData data = readBoundAt(level, adj);
+                    if (data != null && data.hasTarget()) {
+                        bestAmount = amt;
+                        best = data;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Immediately propagates a source block's updated bound target to all connected flowing Essence cells
+     * (LEVEL > 0) so swapping/replacing a source never leaves stale flowing cells behind.
+     */
+    public static void propagateBoundDataFromSource(Level level, BlockPos sourcePos,
+                                                    @Nullable ResourceLocation blockId,
+                                                    @Nullable ResourceLocation itemId,
+                                                    @Nullable CompoundTag extraNbt) {
+        if (level.isClientSide) {
+            return;
+        }
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        HashSet<BlockPos> visited = new HashSet<>();
+        visited.add(sourcePos);
+        queue.add(sourcePos);
+        int updated = 0;
+        while (!queue.isEmpty() && updated < 64) {
+            BlockPos cur = queue.poll();
+            int curAmount = cur.equals(sourcePos) ? 9 : level.getFluidState(cur).getAmount();
+            for (Direction dir : Direction.values()) {
+                if (dir == Direction.UP) {
+                    continue;
+                }
+                BlockPos adj = cur.relative(dir);
+                if (!visited.add(adj)) {
+                    continue;
+                }
+                BlockState adjState = level.getBlockState(adj);
+                if (adjState.getBlock() instanceof EssenceLiquidBlock
+                        && adjState.hasProperty(LiquidBlock.LEVEL)
+                        && adjState.getValue(LiquidBlock.LEVEL) > 0
+                        && level.getBlockEntity(adj) instanceof EssenceFluidBlockEntity adjBe) {
+                    int adjAmount = level.getFluidState(adj).getAmount();
+                    if (dir == Direction.DOWN || adjAmount < curAmount) {
+                        if (!adjBe.matchesBoundData(blockId, itemId, extraNbt)) {
+                            if (blockId != null || itemId != null) {
+                                adjBe.setBoundData(blockId, itemId, extraNbt);
+                            } else {
+                                adjBe.clearBoundData();
+                            }
+                        }
+                        queue.add(adj);
+                        updated++;
+                    }
+                }
             }
         }
     }

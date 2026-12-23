@@ -35,6 +35,7 @@ public record FusedBucketActionPayload(
     public static final int ACTION_SELECT = 1;
     public static final int ACTION_SORT = 2;
     public static final int ACTION_TOGGLE_FAVORITE = 3;
+    public static final int ACTION_TOGGLE_EMPTY_VOID_MODE = 4;
 
     private static final ResourceLocation EMPTY_ID = ResourceLocation.withDefaultNamespace("air");
 
@@ -65,6 +66,10 @@ public record FusedBucketActionPayload(
 
     public static FusedBucketActionPayload toggleFavorite(boolean mainHand, ResourceLocation canonicalItemId) {
         return new FusedBucketActionPayload(mainHand, ACTION_TOGGLE_FAVORITE, 0, false, canonicalItemId, "");
+    }
+
+    public static FusedBucketActionPayload toggleEmptyVoidMode(boolean mainHand) {
+        return new FusedBucketActionPayload(mainHand, ACTION_TOGGLE_EMPTY_VOID_MODE, 0, false, EMPTY_ID, "");
     }
 
     @Override
@@ -107,6 +112,12 @@ public record FusedBucketActionPayload(
                 case ACTION_TOGGLE_FAVORITE -> {
                     FusedEssenceBucketItem.toggleFavorite(stack, payload.targetId());
                     player.getInventory().setChanged();
+                }
+                case ACTION_TOGGLE_EMPTY_VOID_MODE -> {
+                    if (FusedEssenceBucketItem.isSoulBound(stack)) {
+                        FusedEssenceBucketItem.toggleEmptyVoidMode(stack);
+                        player.getInventory().setChanged();
+                    }
                 }
                 default -> {}
             }

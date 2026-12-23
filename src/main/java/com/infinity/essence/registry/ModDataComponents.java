@@ -66,6 +66,16 @@ public class ModDataComponents {
                     .persistent(ResourceLocation.CODEC.listOf())
                     .networkSynchronized(ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs.list())));
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> SOUL_BOUND =
+            DATA_COMPONENTS.registerComponentType("soul_bound", builder -> builder
+                    .persistent(Codec.BOOL)
+                    .networkSynchronized(ByteBufCodecs.BOOL));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> EMPTY_VOID_MODE =
+            DATA_COMPONENTS.registerComponentType("empty_void_mode", builder -> builder
+                    .persistent(Codec.BOOL)
+                    .networkSynchronized(ByteBufCodecs.BOOL));
+
     public static void register(IEventBus eventBus) {
         DATA_COMPONENTS.register(eventBus);
     }

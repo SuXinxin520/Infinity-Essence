@@ -148,6 +148,12 @@ public class EssenceBucketItem extends BucketItem {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        ResourceLocation checkBlockId = getBoundBlockId(stack);
+        ResourceLocation checkItemId = getBoundItemId(stack);
+        if ((checkBlockId != null && ModConfigs.isBlacklisted(checkBlockId))
+                || (checkItemId != null && ModConfigs.isBlacklisted(checkItemId))) {
+            return InteractionResultHolder.fail(stack);
+        }
         if (ModConfigs.enableEnderPearlEssenceEffect
                 && player.isShiftKeyDown()
                 && EssenceFluidBlockEntity.ENDER_PEARL_ID.equals(getBoundItemId(stack))) {
@@ -192,7 +198,7 @@ public class EssenceBucketItem extends BucketItem {
             boolean placed = super.emptyContents(player, level, pos, hitResult, container);
             if (placed && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
                 if (boundBlockId != null || boundItemId != null) {
-                    if (!be.hasBoundTarget()) {
+                    if (!be.matchesBoundData(boundBlockId, boundItemId, extraNbt)) {
                         be.setBoundData(boundBlockId, boundItemId, extraNbt);
                     }
                 } else {
@@ -216,8 +222,9 @@ public class EssenceBucketItem extends BucketItem {
         ResourceLocation boundItemId = getBoundItemId(containerStack);
         if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
             if (boundBlockId != null || boundItemId != null) {
-                if (!be.hasBoundTarget()) {
-                    be.setBoundData(boundBlockId, boundItemId, getBoundExtraNbt(containerStack));
+                CompoundTag extraNbt = getBoundExtraNbt(containerStack);
+                if (!be.matchesBoundData(boundBlockId, boundItemId, extraNbt)) {
+                    be.setBoundData(boundBlockId, boundItemId, extraNbt);
                 }
             } else {
                 be.clearBoundData();

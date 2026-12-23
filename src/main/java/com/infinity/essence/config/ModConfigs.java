@@ -146,6 +146,7 @@ public class ModConfigs {
     private static final ModConfigSpec.ConfigValue<List<? extends String>> PRESERVE_NBT_WHITELIST;
     private static final ModConfigSpec.BooleanValue ENABLE_BLACKLIST;
     private static final ModConfigSpec.ConfigValue<List<? extends String>> BLACKLISTED_IDS;
+    private static final ModConfigSpec.ConfigValue<List<? extends String>> SURVIVAL_ULTIMATE_WHITELIST;
 
     // ==================== 3. 原液流体与生成机制 ====================
     private static final ModConfigSpec.BooleanValue PROTECT_SOURCE_FROM_WATER;
@@ -399,12 +400,12 @@ public class ModConfigs {
                 );
 
         ENABLE_BLACKLIST = BUILDER
-                .comment("启用黑名单（默认开启 true）：仅对「终极融合原液桶（创造）」之外的途径生效；开启后黑名单内的方块/物品既无法与空白原液桶合成，也不会出现在融合界面及终极融合原液桶（生存）中")
+                .comment("启用额外自定义黑名单（默认开启 true）：仅对「终极融合原液桶（创造）」之外的途径生效；注意内置原版黑名单与关键词禁用（creative / infinity / Ω）永久生效且无法移除")
                 .translation("infinity_essence.configuration.enableBlacklist")
                 .define("enableBlacklist", true);
 
         BLACKLISTED_IDS = BUILDER
-                .comment("黑名单方块或物品 ID 列表（仅当 enableBlacklist = true 时生效；仅对除「终极融合原液桶（创造）」外的合成与融合界面生效，创造终极桶不受黑名单限制）")
+                .comment("黑名单方块或物品 ID 列表（仅对除「终极融合原液桶（创造）」外的合成、刷取与融合界面生效；原有内置 14 项及含 creative / infinity / Ω 的物品已永久锁定无法移除，此处可继续追加额外黑名单）")
                 .translation("infinity_essence.configuration.blacklistedIds")
                 .defineListAllowEmpty(
                         "blacklistedIds",
@@ -424,6 +425,16 @@ public class ModConfigs {
                                 "minecraft:reinforced_deepslate",
                                 "minecraft:light"
                         ),
+                        () -> "",
+                        obj -> obj instanceof String s && ResourceLocation.tryParse(s) != null
+                );
+
+        SURVIVAL_ULTIMATE_WHITELIST = BUILDER
+                .comment("【终极融合原液桶（生存）白名单】终极融合原液桶（生存）默认仅包含原版生存可获取物品；可在此添加额外的模组物品/方块 ID 加入其中（黑名单优先级永远高于白名单，任何命中内置黑名单、creative/infinity/Ω 或上方黑名单的物品均无法加入）")
+                .translation("infinity_essence.configuration.survivalUltimateWhitelist")
+                .defineListAllowEmpty(
+                        "survivalUltimateWhitelist",
+                        List.of(),
                         () -> "",
                         obj -> obj instanceof String s && ResourceLocation.tryParse(s) != null
                 );
@@ -926,6 +937,27 @@ public class ModConfigs {
     public static Set<ResourceLocation> preserveNbtWhitelist = new HashSet<>();
     public static boolean enableBlacklist = true;
     public static Set<ResourceLocation> blacklistedIds = new HashSet<>();
+    public static Set<ResourceLocation> survivalUltimateWhitelist = new HashSet<>();
+
+    /**
+     * Built-in permanent blacklist IDs (cannot be removed by editing config).
+     */
+    private static final Set<ResourceLocation> IMMUTABLE_BLACKLIST_IDS = Set.of(
+            ResourceLocation.withDefaultNamespace("bedrock"),
+            ResourceLocation.withDefaultNamespace("command_block"),
+            ResourceLocation.withDefaultNamespace("repeating_command_block"),
+            ResourceLocation.withDefaultNamespace("chain_command_block"),
+            ResourceLocation.withDefaultNamespace("barrier"),
+            ResourceLocation.withDefaultNamespace("structure_block"),
+            ResourceLocation.withDefaultNamespace("structure_void"),
+            ResourceLocation.withDefaultNamespace("jigsaw"),
+            ResourceLocation.withDefaultNamespace("spawner"),
+            ResourceLocation.withDefaultNamespace("trial_spawner"),
+            ResourceLocation.withDefaultNamespace("vault"),
+            ResourceLocation.withDefaultNamespace("end_portal_frame"),
+            ResourceLocation.withDefaultNamespace("reinforced_deepslate"),
+            ResourceLocation.withDefaultNamespace("light")
+    );
 
     public static boolean protectSourceFromWater = true;
     public static SourcePlacementMode sourcePlacementMode = SourcePlacementMode.NONE;
@@ -1054,6 +1086,7 @@ public class ModConfigs {
         preserveNbtWhitelist = parseIdList(PRESERVE_NBT_WHITELIST.get());
         enableBlacklist = ENABLE_BLACKLIST.get();
         blacklistedIds = parseIdList(BLACKLISTED_IDS.get());
+        survivalUltimateWhitelist = parseIdList(SURVIVAL_ULTIMATE_WHITELIST.get());
 
         protectSourceFromWater = PROTECT_SOURCE_FROM_WATER.get();
         sourcePlacementMode = SOURCE_PLACEMENT_MODE.get();
@@ -1236,7 +1269,58 @@ public class ModConfigs {
     }
 
     public static boolean isBlacklisted(@Nullable ResourceLocation id) {
-        return enableBlacklist && id != null && blacklistedIds.contains(id);
+        if (id == null) {
+            return false;
+        }
+        if (IMMUTABLE_BLACKLIST_IDS.contains(id)) {
+            return true;
+        }
+        if (matchesImmutableBlacklistKeyword(id)) {
+            return true;
+        }
+        return enableBlacklist && blacklistedIds.contains(id);
+    }
+
+    private static boolean containsBannedKeyword(@Nullable String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return false;
+        }
+        if (raw.indexOf('Ω') >= 0 || raw.indexOf('ω') >= 0) {
+            return true;
+        }
+        String lower = raw.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("creative") || lower.contains("infinity");
+    }
+
+    private static boolean matchesImmutableBlacklistKeyword(ResourceLocation id) {
+        if (containsBannedKeyword(id.toString())) {
+            return true;
+        }
+        Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(Items.AIR);
+        if (item != Items.AIR) {
+            if (containsBannedKeyword(item.getDescriptionId())) {
+                return true;
+            }
+            try {
+                if (containsBannedKeyword(item.getDescription().getString())) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        net.minecraft.world.level.block.Block block = BuiltInRegistries.BLOCK.getOptional(id).orElse(net.minecraft.world.level.block.Blocks.AIR);
+        if (block != net.minecraft.world.level.block.Blocks.AIR) {
+            if (containsBannedKeyword(block.getDescriptionId())) {
+                return true;
+            }
+            try {
+                if (containsBannedKeyword(block.getName().getString())) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     public static boolean isClockBlacklisted(@Nullable ResourceLocation id) {
