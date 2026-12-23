@@ -157,9 +157,28 @@ public class FusedEssenceBucketItem extends BucketItem {
         return list != null ? list : List.of();
     }
 
+    private static boolean isEntryBlacklisted(EssenceEntry entry) {
+        if (!ModConfigs.enableBlacklist) {
+            return false;
+        }
+        return ModConfigs.isBlacklisted(entry.id()) || ModConfigs.isBlacklisted(entry.canonicalItemId());
+    }
+
     public List<EssenceEntry> getOrderedEntries(ItemStack stack, @Nullable HolderLookup.Provider registries) {
         List<EssenceEntry> base = switch (tier) {
-            case FUSED -> getRawStoredEntries(stack);
+            case FUSED -> {
+                List<EssenceEntry> raw = getRawStoredEntries(stack);
+                if (!ModConfigs.enableBlacklist || raw.isEmpty()) {
+                    yield raw;
+                }
+                List<EssenceEntry> filtered = new ArrayList<>(raw.size());
+                for (EssenceEntry e : raw) {
+                    if (!isEntryBlacklisted(e)) {
+                        filtered.add(e);
+                    }
+                }
+                yield filtered;
+            }
             case ULTIMATE_SURVIVAL -> EssenceCatalog.getSurvivalCatalog(registries);
             case ULTIMATE_CREATIVE -> EssenceCatalog.getCreativeCatalog(registries);
         };

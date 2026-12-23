@@ -130,6 +130,7 @@ public class ModConfigs {
 
     // ==================== 3. 原液流体与生成机制 ====================
     private static final ModConfigSpec.BooleanValue PROTECT_SOURCE_FROM_WATER;
+    private static final ModConfigSpec.BooleanValue ALLOW_REPLACE_ESSENCE_SOURCE;
     private static final ModConfigSpec.BooleanValue ENABLE_VANILLA_WATERLOGGABLE_SUPPORT;
     private static final ModConfigSpec.IntValue OVERWORLD_FLOW_TICK_DELAY;
     private static final ModConfigSpec.IntValue NETHER_FLOW_TICK_DELAY;
@@ -370,12 +371,12 @@ public class ModConfigs {
                 );
 
         ENABLE_BLACKLIST = BUILDER
-                .comment("启用黑名单（默认开启 true）：开启后禁止绑定下方黑名单内的方块/物品")
+                .comment("启用黑名单（默认开启 true）：仅对「终极融合原液桶（创造）」之外的途径生效；开启后黑名单内的方块/物品既无法与空白原液桶合成，也不会出现在融合界面及终极融合原液桶（生存）中")
                 .translation("infinity_essence.configuration.enableBlacklist")
                 .define("enableBlacklist", true);
 
         BLACKLISTED_IDS = BUILDER
-                .comment("黑名单方块或物品 ID 列表（仅当 enableBlacklist = true 时生效）")
+                .comment("黑名单方块或物品 ID 列表（仅当 enableBlacklist = true 时生效；仅对除「终极融合原液桶（创造）」外的合成与融合界面生效，创造终极桶不受黑名单限制）")
                 .translation("infinity_essence.configuration.blacklistedIds")
                 .defineListAllowEmpty(
                         "blacklistedIds",
@@ -412,6 +413,11 @@ public class ModConfigs {
                 .comment("源头保护（默认开启 true）：开启后原液源头接触水不会被消耗；流动原液遇水或流动水遇原液均可正常生成目标方块/结晶")
                 .translation("infinity_essence.configuration.protectSourceFromWater")
                 .define("protectSourceFromWater", true);
+
+        ALLOW_REPLACE_ESSENCE_SOURCE = BUILDER
+                .comment("允许覆盖替换已放置的原液源头（默认关闭 false）：关闭时对已放置的原液源头（含含原液方块）倒出原液不做任何反应，防止之前的原液被误吞；开启后可直接替换为新原液")
+                .translation("infinity_essence.configuration.allowReplaceEssenceSource")
+                .define("allowReplaceEssenceSource", false);
 
         ENABLE_VANILLA_WATERLOGGABLE_SUPPORT = BUILDER
                 .comment("原版含水方块支持（默认开启 true）：允许手持原液桶将原液直接倒入原版可含水方块内部（如台阶、楼梯、活板门、栅栏、树叶、箱子等），保留发光、流动、灌溉/加速/磁吸/传送/恢复等全部效果，并可随时用空桶或空融合桶盛回")
@@ -864,6 +870,7 @@ public class ModConfigs {
     public static Set<ResourceLocation> blacklistedIds = new HashSet<>();
 
     public static boolean protectSourceFromWater = true;
+    public static boolean allowReplaceEssenceSource = false;
     public static boolean enableVanillaWaterloggableSupport = true;
     public static int overworldFlowTickDelay = 30;
     public static int netherFlowTickDelay = 10;
@@ -981,6 +988,7 @@ public class ModConfigs {
         blacklistedIds = parseIdList(BLACKLISTED_IDS.get());
 
         protectSourceFromWater = PROTECT_SOURCE_FROM_WATER.get();
+        allowReplaceEssenceSource = ALLOW_REPLACE_ESSENCE_SOURCE.get();
         enableVanillaWaterloggableSupport = ENABLE_VANILLA_WATERLOGGABLE_SUPPORT.get();
         overworldFlowTickDelay = Math.max(1, OVERWORLD_FLOW_TICK_DELAY.get());
         netherFlowTickDelay = Math.max(1, NETHER_FLOW_TICK_DELAY.get());

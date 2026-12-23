@@ -216,6 +216,35 @@ public final class EssenceLogManager {
     }
 
     /**
+     * Replaces the Essence inside an already Essence-logged vanilla block when
+     * {@code ModConfigs.allowReplaceEssenceSource} is enabled.
+     */
+    public static boolean replaceFromBucket(@Nullable Player player, Level level, BlockPos pos, BlockState state) {
+        if (!EssenceLogHelper.canStayEssenceLogged(state) || !isEssenceLogged(level, pos)) {
+            return false;
+        }
+        EssenceLogEntry existing = getEntry(level, pos);
+        EssenceFluid.PendingBoundData pending = EssenceFluid.PENDING_BOUND_DATA.get();
+        EssenceLogEntry entry = (pending != null && pending.hasTarget())
+                ? EssenceLogEntry.of(pending.blockId(), pending.itemId(), pending.extraNbt())
+                : EssenceLogEntry.UNBOUND;
+
+        if (level instanceof ServerLevel sl) {
+            if (existing != null && existing.isEnderPearlEssence() && !entry.isEnderPearlEssence()) {
+                EssenceWaypointData.get(sl.getServer()).removeAt(sl.dimension().location(), pos);
+            }
+            clearClockCache(sl, pos);
+            setEssenceLogged(level, pos, entry, true);
+        } else {
+            setEssenceLogged(level, pos, entry, false);
+        }
+
+        level.playSound(player, pos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1.0F, 1.15F);
+        level.playSound(player, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7F, 1.25F);
+        return true;
+    }
+
+    /**
      * Scoops Essence out of an Essence-logged vanilla block, leaving the block intact and returning
      * the corresponding bound or blank Essence Bucket ItemStack (or ItemStack.EMPTY if not logged).
      */
