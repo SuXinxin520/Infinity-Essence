@@ -91,7 +91,8 @@ public abstract class BucketItemMixin extends Item {
         if (this.content == ModFluids.ESSENCE_SOURCE.get()) {
             if (EssenceLogHelper.canBeEssenceLogged(player, level, pos, state)) {
                 cir.setReturnValue(true);
-            } else if (ModConfigs.allowReplaceEssenceSource && EssenceLogManager.isEssenceLogged(level, pos)) {
+            } else if (ModConfigs.sourcePlacementMode != ModConfigs.SourcePlacementMode.NONE
+                    && EssenceLogManager.isEssenceLogged(level, pos)) {
                 cir.setReturnValue(true);
             }
         } else if (this.content == Fluids.WATER && EssenceLogManager.isEssenceLogged(level, pos)) {
@@ -113,23 +114,24 @@ public abstract class BucketItemMixin extends Item {
             return;
         }
         BlockState state = level.getBlockState(pos);
-        // 1. Protect already-placed Essence source block (LEVEL == 0) from being swallowed (or replace if configured)
+        ModConfigs.SourcePlacementMode mode = ModConfigs.sourcePlacementMode;
+        // 1. Existing Essence source block (LEVEL == 0): NONE / SWAP / REPLACE
         if (state.is(ModBlocks.ESSENCE_FLUID_BLOCK.get())
                 && state.hasProperty(LiquidBlock.LEVEL)
                 && state.getValue(LiquidBlock.LEVEL) == 0) {
-            if (!ModConfigs.allowReplaceEssenceSource) {
+            if (mode == ModConfigs.SourcePlacementMode.NONE) {
                 cir.setReturnValue(false);
             } else {
-                cir.setReturnValue(EssenceLiquidBlock.replaceSourceAt(player, level, pos));
+                cir.setReturnValue(EssenceLiquidBlock.replaceSourceAt(player, level, pos, mode == ModConfigs.SourcePlacementMode.SWAP));
             }
             return;
         }
-        // 2. Protect already Essence-logged vanilla block (or replace if configured)
+        // 2. Existing Essence-logged vanilla block: NONE / SWAP / REPLACE
         if (EssenceLogManager.isEssenceLogged(level, pos)) {
-            if (!ModConfigs.allowReplaceEssenceSource) {
+            if (mode == ModConfigs.SourcePlacementMode.NONE) {
                 cir.setReturnValue(false);
             } else {
-                cir.setReturnValue(EssenceLogManager.replaceFromBucket(player, level, pos, state));
+                cir.setReturnValue(EssenceLogManager.replaceFromBucket(player, level, pos, state, mode == ModConfigs.SourcePlacementMode.SWAP));
             }
             return;
         }

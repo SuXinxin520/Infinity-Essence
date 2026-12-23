@@ -1,6 +1,7 @@
 package com.infinity.essence.item;
 
 import com.infinity.essence.block.EssenceFluidBlockEntity;
+import com.infinity.essence.block.EssenceLiquidBlock;
 import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.fluid.EssenceFluid;
 import com.infinity.essence.util.EssenceVisuals;
@@ -9,9 +10,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -35,6 +39,24 @@ public class BlankEssenceBucketItem extends BucketItem {
     public Component getName(ItemStack stack) {
         String raw = Component.translatable(getDescriptionId(stack)).getString();
         return EssenceVisuals.styledName(raw);
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        EssenceLiquidBlock.SWAPPED_OUT_BUCKET.remove();
+        try {
+            InteractionResultHolder<ItemStack> result = super.use(level, player, hand);
+            if (result.getResult().consumesAction()) {
+                ItemStack swappedOut = EssenceLiquidBlock.SWAPPED_OUT_BUCKET.get();
+                if (swappedOut != null && !swappedOut.isEmpty() && !player.hasInfiniteMaterials()
+                        && result.getObject().is(Items.BUCKET)) {
+                    return InteractionResultHolder.sidedSuccess(swappedOut, level.isClientSide);
+                }
+            }
+            return result;
+        } finally {
+            EssenceLiquidBlock.SWAPPED_OUT_BUCKET.remove();
+        }
     }
 
     @Override

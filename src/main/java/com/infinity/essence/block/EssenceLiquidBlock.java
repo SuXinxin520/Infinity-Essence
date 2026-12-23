@@ -870,27 +870,59 @@ public class EssenceLiquidBlock extends LiquidBlock implements EntityBlock {
     }
 
     /**
-     * Replaces the bound Essence inside an already-placed Essence source block (LEVEL == 0)
-     * when {@code ModConfigs.allowReplaceEssenceSource} is enabled, updating waypoints and
-     * connected flowing Essence cells cleanly.
+     * Populated during a SWAP placement onto an existing Essence source (or Essence-logged block)
+     * so the calling bucket item can return/give the previous source's bucket without losing it.
      */
-    public static boolean replaceSourceAt(@Nullable Player player, Level level, BlockPos pos) {
+    public static final ThreadLocal<ItemStack> SWAPPED_OUT_BUCKET = new ThreadLocal<>();
+
+    /**
+     * Replaces (or swaps) the bound Essence inside an already-placed Essence source block (LEVEL == 0)
+     * when {@code ModConfigs.sourcePlacementMode} is SWAP or REPLACE, updating waypoints and
+     * connected flowing Essence cells cleanly. Returns false if the new Essence is identical to the old one.
+     */
+    public static boolean replaceSourceAt(@Nullable Player player, Level level, BlockPos pos, boolean captureOldForSwap) {
         BlockState state = level.getBlockState(pos);
         if (!state.is(ModBlocks.ESSENCE_FLUID_BLOCK.get())
                 || !state.hasProperty(LEVEL)
                 || state.getValue(LEVEL) != 0) {
             return false;
         }
+        ResourceLocation oldBlockId = null;
+        ResourceLocation oldItemId = null;
+        CompoundTag oldExtraNbt = null;
+        boolean wasEnderPearl = false;
+        if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
+            oldBlockId = be.getBoundBlockId();
+            oldItemId = be.getBoundItemId();
+            oldExtraNbt = be.getBoundExtraNbt();
+            wasEnderPearl = be.isEnderPearlEssence();
+        }
+
+        EssenceFluid.PendingBoundData pending = EssenceFluid.PENDING_BOUND_DATA.get();
+        ResourceLocation newBlockId = (pending != null) ? pending.blockId() : null;
+        ResourceLocation newItemId = (pending != null) ? pending.itemId() : null;
+        CompoundTag newExtraNbt = (pending != null) ? pending.extraNbt() : null;
+
+        // No-op if the source already holds the exact same Essence
+        if (Objects.equals(oldBlockId, newBlockId)
+                && Objects.equals(oldItemId, newItemId)
+                && Objects.equals(oldExtraNbt, newExtraNbt)) {
+            return false;
+        }
+
+        if (captureOldForSwap && player != null) {
+            ItemStack oldBucket;
+            if (oldBlockId != null) {
+                oldBucket = EssenceBucketItem.createBoundBlockBucket(oldBlockId, oldExtraNbt);
+            } else if (oldItemId != null) {
+                oldBucket = EssenceBucketItem.createBoundItemBucket(oldItemId, oldExtraNbt);
+            } else {
+                oldBucket = EssenceBucketItem.createUnboundFallback();
+            }
+            SWAPPED_OUT_BUCKET.set(oldBucket);
+        }
+
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be) {
-            ResourceLocation oldBlockId = be.getBoundBlockId();
-            ResourceLocation oldItemId = be.getBoundItemId();
-            boolean wasEnderPearl = be.isEnderPearlEssence();
-
-            EssenceFluid.PendingBoundData pending = EssenceFluid.PENDING_BOUND_DATA.get();
-            ResourceLocation newBlockId = (pending != null) ? pending.blockId() : null;
-            ResourceLocation newItemId = (pending != null) ? pending.itemId() : null;
-            CompoundTag newExtraNbt = (pending != null) ? pending.extraNbt() : null;
-
             boolean willBeEnderPearl = newBlockId == null && EssenceFluidBlockEntity.ENDER_PEARL_ID.equals(newItemId);
             if (wasEnderPearl && !willBeEnderPearl && level instanceof ServerLevel sl) {
                 EssenceWaypointData.get(sl.getServer()).removeAt(sl.dimension().location(), pos);
