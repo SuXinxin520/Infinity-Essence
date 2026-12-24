@@ -2,7 +2,6 @@ package com.infinity.essence.registry;
 
 import com.infinity.essence.InfinityEssenceMod;
 import com.infinity.essence.item.EssenceBucketItem;
-import com.infinity.essence.item.FusedEssenceBucketItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -48,7 +47,7 @@ public class ModCreativeTabs {
                         output.accept(EssenceBucketItem.createBoundBucket(Blocks.NETHER_QUARTZ_ORE));
 
                         // 终极融合原液桶（生存 / 创造）
-                        output.accept(FusedEssenceBucketItem.createPristineUltimateBucket());
+                        output.accept(ModItems.ULTIMATE_ESSENCE_BUCKET.get());
                         output.accept(ModItems.CREATIVE_ULTIMATE_ESSENCE_BUCKET.get());
                     })
                     .build());

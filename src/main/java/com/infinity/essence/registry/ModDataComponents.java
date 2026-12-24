@@ -76,11 +76,6 @@ public class ModDataComponents {
                     .persistent(Codec.BOOL)
                     .networkSynchronized(ByteBufCodecs.BOOL));
 
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> PRISTINE =
-            DATA_COMPONENTS.registerComponentType("pristine", builder -> builder
-                    .persistent(Codec.BOOL)
-                    .networkSynchronized(ByteBufCodecs.BOOL));
-
     public static void register(IEventBus eventBus) {
         DATA_COMPONENTS.register(eventBus);
     }
