@@ -171,12 +171,12 @@ public final class EssenceCatalog {
 
         LinkedHashSet<CreativeModeTab> allCategoryTabs = new LinkedHashSet<>();
         for (CreativeModeTab tab : CreativeModeTabs.allTabs()) {
-            if (tab.getType() == CreativeModeTab.Type.CATEGORY && tab != ownTab) {
+            if (tab.getType() == CreativeModeTab.Type.CATEGORY && (!ModConfigs.preventEssenceRecursion || tab != ownTab)) {
                 allCategoryTabs.add(tab);
             }
         }
         for (CreativeModeTab tab : BuiltInRegistries.CREATIVE_MODE_TAB) {
-            if (tab.getType() == CreativeModeTab.Type.CATEGORY && tab != ownTab) {
+            if (tab.getType() == CreativeModeTab.Type.CATEGORY && (!ModConfigs.preventEssenceRecursion || tab != ownTab)) {
                 allCategoryTabs.add(tab);
             }
         }

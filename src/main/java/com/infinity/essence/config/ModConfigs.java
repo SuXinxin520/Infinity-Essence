@@ -1456,12 +1456,15 @@ public class ModConfigs {
     }
 
     private static boolean matchesImmutableBlacklistKeyword(ResourceLocation id) {
-        if (containsBannedKeyword(id.toString())) {
+        boolean ownMod = InfinityEssenceMod.MODID.equals(id.getNamespace());
+        // Avoid false-positiving on our own modid ("infinity_essence") so preventEssenceRecursion = false works properly;
+        // still check our own items' path & display name (e.g. creative_ultimate_essence_bucket remains banned).
+        if (containsBannedKeyword(ownMod ? id.getPath() : id.toString())) {
             return true;
         }
         Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(Items.AIR);
         if (item != Items.AIR) {
-            if (containsBannedKeyword(item.getDescriptionId())) {
+            if (!ownMod && containsBannedKeyword(item.getDescriptionId())) {
                 return true;
             }
             try {
@@ -1473,7 +1476,7 @@ public class ModConfigs {
         }
         net.minecraft.world.level.block.Block block = BuiltInRegistries.BLOCK.getOptional(id).orElse(net.minecraft.world.level.block.Blocks.AIR);
         if (block != net.minecraft.world.level.block.Blocks.AIR) {
-            if (containsBannedKeyword(block.getDescriptionId())) {
+            if (!ownMod && containsBannedKeyword(block.getDescriptionId())) {
                 return true;
             }
             try {
