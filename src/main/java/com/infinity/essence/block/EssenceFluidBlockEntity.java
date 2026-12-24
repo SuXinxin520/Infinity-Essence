@@ -370,7 +370,7 @@ public class EssenceFluidBlockEntity extends BlockEntity {
             } else if (stack.is(ModItems.ULTIMATE_ESSENCE_BUCKET.get())
                     && stack.getItem() instanceof FusedEssenceBucketItem fused
                     && !FusedEssenceBucketItem.isEmptyVessel(stack)
-                    && FusedEssenceBucketItem.getPouredIds(stack).isEmpty()) {
+                    && FusedEssenceBucketItem.isPristine(stack)) {
                 EssenceEntry selected = fused.getSelectedEntry(stack, level.registryAccess());
                 if (selected != null && !selected.isBlock() && NETHER_STAR_ID.equals(selected.id())) {
                     ultimateEntities.add(entity);

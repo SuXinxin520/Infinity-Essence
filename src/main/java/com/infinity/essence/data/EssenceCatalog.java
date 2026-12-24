@@ -119,10 +119,12 @@ public final class EssenceCatalog {
     private static volatile Map<Item, Integer> creativeOrderCache = null;
     private static volatile List<EssenceEntry> survivalCatalogCache = null;
     private static volatile List<EssenceEntry> creativeCatalogCache = null;
+    private static volatile List<EssenceEntry> unrestrictedCreativeCatalogCache = null;
     private static volatile List<CreativeCategory> creativeCategoriesCache = null;
     private static volatile @Nullable CreativeCategory opCategoryCache = null;
     private static final Map<SortMode, List<EssenceEntry>> SORTED_SURVIVAL_CACHE = new EnumMap<>(SortMode.class);
     private static final Map<SortMode, List<EssenceEntry>> SORTED_CREATIVE_CACHE = new EnumMap<>(SortMode.class);
+    private static final Map<SortMode, List<EssenceEntry>> SORTED_UNRESTRICTED_CREATIVE_CACHE = new EnumMap<>(SortMode.class);
 
     private EssenceCatalog() {}
 
@@ -130,10 +132,12 @@ public final class EssenceCatalog {
         creativeOrderCache = null;
         survivalCatalogCache = null;
         creativeCatalogCache = null;
+        unrestrictedCreativeCatalogCache = null;
         creativeCategoriesCache = null;
         opCategoryCache = null;
         SORTED_SURVIVAL_CACHE.clear();
         SORTED_CREATIVE_CACHE.clear();
+        SORTED_UNRESTRICTED_CREATIVE_CACHE.clear();
     }
 
     public static boolean isOwnModItem(Item item) {
@@ -147,7 +151,8 @@ public final class EssenceCatalog {
 
     private static synchronized void ensureBuilt(@Nullable HolderLookup.Provider registries) {
         if (creativeOrderCache != null && survivalCatalogCache != null
-                && creativeCatalogCache != null && creativeCategoriesCache != null) {
+                && creativeCatalogCache != null && unrestrictedCreativeCatalogCache != null
+                && creativeCategoriesCache != null) {
             return;
         }
 
@@ -298,13 +303,21 @@ public final class EssenceCatalog {
 
         List<EssenceEntry> creativeList = new ArrayList<>(creativeItems.size() + 1);
         Set<ResourceLocation> seenCreative = new HashSet<>();
+        List<EssenceEntry> unrestrictedCreativeList = new ArrayList<>(creativeItems.size() + 1);
+        Set<ResourceLocation> seenUnrestricted = new HashSet<>();
         // Pin vanilla Empty Bucket (minecraft:bucket) as the VERY FIRST entry (index 0) of Creative Ultimate Bucket!
         EssenceEntry emptyBucketEntry = EssenceEntry.ofItem(ResourceLocation.withDefaultNamespace("bucket"), null);
         creativeList.add(emptyBucketEntry);
         seenCreative.add(emptyBucketEntry.canonicalItemId());
+        unrestrictedCreativeList.add(emptyBucketEntry);
+        seenUnrestricted.add(emptyBucketEntry.canonicalItemId());
         for (Item item : creativeItems) {
             EssenceEntry entry = EssenceEntry.fromItem(item, null);
-            if (seenCreative.add(entry.canonicalItemId())) {
+            ResourceLocation canon = entry.canonicalItemId();
+            if (seenUnrestricted.add(canon)) {
+                unrestrictedCreativeList.add(entry);
+            }
+            if (!isItemPermanentlyBlacklisted(item, entry) && seenCreative.add(canon)) {
                 creativeList.add(entry);
             }
         }
@@ -312,8 +325,26 @@ public final class EssenceCatalog {
         creativeOrderCache = orderMap;
         survivalCatalogCache = List.copyOf(survivalList);
         creativeCatalogCache = List.copyOf(creativeList);
+        unrestrictedCreativeCatalogCache = List.copyOf(unrestrictedCreativeList);
         creativeCategoriesCache = List.copyOf(categories);
         opCategoryCache = opCategory;
+    }
+
+    private static boolean isItemPermanentlyBlacklisted(Item item, EssenceEntry entry) {
+        if (ModConfigs.isPermanentlyBlacklisted(entry.id()) || ModConfigs.isPermanentlyBlacklisted(entry.canonicalItemId())) {
+            return true;
+        }
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
+        if (ModConfigs.isPermanentlyBlacklisted(itemId)) {
+            return true;
+        }
+        if (item instanceof net.minecraft.world.item.BlockItem blockItem) {
+            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(blockItem.getBlock());
+            if (ModConfigs.isPermanentlyBlacklisted(blockId)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isVanillaSurvivalObtainable(Item item) {
@@ -361,6 +392,11 @@ public final class EssenceCatalog {
     public static List<EssenceEntry> getCreativeCatalog(@Nullable HolderLookup.Provider registries) {
         ensureBuilt(registries);
         return creativeCatalogCache;
+    }
+
+    public static List<EssenceEntry> getUnrestrictedCreativeCatalog(@Nullable HolderLookup.Provider registries) {
+        ensureBuilt(registries);
+        return unrestrictedCreativeCatalogCache;
     }
 
     /**
@@ -567,6 +603,15 @@ public final class EssenceCatalog {
                 if (cached != null) return cached;
                 List<EssenceEntry> computed = List.copyOf(computeSorted(entries, mode, registries, true));
                 SORTED_CREATIVE_CACHE.put(mode, computed);
+                return computed;
+            }
+        }
+        if (entries == unrestrictedCreativeCatalogCache && pinEmptyBucketFirst) {
+            synchronized (SORTED_UNRESTRICTED_CREATIVE_CACHE) {
+                List<EssenceEntry> cached = SORTED_UNRESTRICTED_CREATIVE_CACHE.get(mode);
+                if (cached != null) return cached;
+                List<EssenceEntry> computed = List.copyOf(computeSorted(entries, mode, registries, true));
+                SORTED_UNRESTRICTED_CREATIVE_CACHE.put(mode, computed);
                 return computed;
             }
         }

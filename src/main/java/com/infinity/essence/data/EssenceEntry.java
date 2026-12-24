@@ -113,6 +113,22 @@ public record EssenceEntry(
         return id;
     }
 
+    @Nullable
+    public static ResourceLocation resolveCanonicalItemId(@Nullable ResourceLocation blockId,
+                                                          @Nullable ResourceLocation itemId) {
+        if (blockId != null) {
+            Block block = BuiltInRegistries.BLOCK.getOptional(blockId).orElse(Blocks.AIR);
+            if (block != Blocks.AIR) {
+                Item asItem = block.asItem();
+                if (asItem != Items.AIR) {
+                    return BuiltInRegistries.ITEM.getKey(asItem);
+                }
+            }
+            return blockId;
+        }
+        return itemId;
+    }
+
     public boolean sameTarget(EssenceEntry other) {
         if (other == null) return false;
         return this.isBlock == other.isBlock && this.id.equals(other.id)
