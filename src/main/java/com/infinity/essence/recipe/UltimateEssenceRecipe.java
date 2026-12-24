@@ -110,7 +110,7 @@ public class UltimateEssenceRecipe extends CustomRecipe {
 
     @Override
     public ItemStack assemble(CraftingContainer input, RegistryAccess registries) {
-        return FusedEssenceBucketItem.createPristineUltimateBucket();
+        return new ItemStack(ModItems.ULTIMATE_ESSENCE_BUCKET.get());
     }
 
     @Override

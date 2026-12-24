@@ -369,7 +369,7 @@ public class EssenceFluidBlockEntity extends BlockEntity {
             } else if (stack.is(ModItems.ULTIMATE_ESSENCE_BUCKET.get())
                     && stack.getItem() instanceof FusedEssenceBucketItem fused
                     && !FusedEssenceBucketItem.isEmptyVessel(stack)
-                    && FusedEssenceBucketItem.isPristine(stack)) {
+                    && FusedEssenceBucketItem.getPouredIds(stack).isEmpty()) {
                 EssenceEntry selected = fused.getSelectedEntry(stack, level.registryAccess());
                 if (selected != null && !selected.isBlock() && NETHER_STAR_ID.equals(selected.id())) {
                     ultimateEntities.add(entity);
@@ -404,7 +404,8 @@ public class EssenceFluidBlockEntity extends BlockEntity {
             }
         }
 
-        if (grassEntity == null || ultimateEntity == null || matchedPlayerId == null) {
+        if (grassEntity == null || ultimateEntity == null || matchedPlayerId == null
+                || worldState.hasUsedSurvivalUltimate(matchedPlayerId)) {
             return;
         }
 

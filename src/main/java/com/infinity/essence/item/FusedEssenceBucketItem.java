@@ -6,6 +6,7 @@ import com.infinity.essence.config.ModConfigs;
 import com.infinity.essence.data.EssenceCatalog;
 import com.infinity.essence.data.EssenceCatalog.SortMode;
 import com.infinity.essence.data.EssenceEntry;
+import com.infinity.essence.data.EssenceWorldState;
 import com.infinity.essence.fluid.EssenceFluid;
 import com.infinity.essence.fluidlog.EssenceLogEntry;
 import com.infinity.essence.fluidlog.EssenceLogManager;
@@ -20,6 +21,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -98,21 +100,6 @@ public class FusedEssenceBucketItem extends BucketItem {
             ModItemTags.setSelected(stack, sorted.get(0));
         }
         return stack;
-    }
-
-    public static ItemStack createPristineUltimateBucket() {
-        ItemStack stack = new ItemStack(ModItems.ULTIMATE_ESSENCE_BUCKET.get());
-        ModItemTags.setBoolean(stack, ModItemTags.TAG_PRISTINE, true);
-        return stack;
-    }
-
-    public static boolean isPristine(ItemStack stack) {
-        return stack.is(ModItems.ULTIMATE_ESSENCE_BUCKET.get())
-                && ModItemTags.getBoolean(stack, ModItemTags.TAG_PRISTINE);
-    }
-
-    public static void clearPristine(ItemStack stack) {
-        stack.removeTagKey(ModItemTags.TAG_PRISTINE);
     }
 
     public static ItemStack createSoulBoundCreativeUltimate() {
@@ -452,6 +439,9 @@ public class FusedEssenceBucketItem extends BucketItem {
                             EssenceLogManager.removeEssenceLogged(level, hitPos, true, true);
                             ModItemTags.setBoolean(stack, ModItemTags.TAG_FUSED_EMPTY, false);
                             unmarkPoured(stack, scoopedId);
+                            if (tier == Tier.ULTIMATE_SURVIVAL && level instanceof ServerLevel sl) {
+                                EssenceWorldState.get(sl.getServer()).markSurvivalUltimateUsed(player.getUUID());
+                            }
                         }
                         level.playSound(player, hitPos, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 1.0F, 1.1F);
                         level.playSound(player, hitPos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7F, 1.25F);
@@ -464,6 +454,9 @@ public class FusedEssenceBucketItem extends BucketItem {
                             level.setBlock(hitPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL_IMMEDIATE);
                             ModItemTags.setBoolean(stack, ModItemTags.TAG_FUSED_EMPTY, false);
                             unmarkPoured(stack, scoopedId);
+                            if (tier == Tier.ULTIMATE_SURVIVAL && level instanceof ServerLevel sl) {
+                                EssenceWorldState.get(sl.getServer()).markSurvivalUltimateUsed(player.getUUID());
+                            }
                         }
                         level.playSound(player, hitPos, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 1.0F, 1.1F);
                         level.playSound(player, hitPos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7F, 1.25F);
@@ -521,7 +514,9 @@ public class FusedEssenceBucketItem extends BucketItem {
         }
 
         if (!level.isClientSide) {
-            clearPristine(stack);
+            if (tier == Tier.ULTIMATE_SURVIVAL && level instanceof ServerLevel sl) {
+                EssenceWorldState.get(sl.getServer()).markSurvivalUltimateUsed(player.getUUID());
+            }
             markPoured(stack, selected);
 
             if (!swappedOut.isEmpty()) {

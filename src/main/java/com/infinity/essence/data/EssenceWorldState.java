@@ -1,12 +1,17 @@
 package com.infinity.essence.data;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -16,9 +21,11 @@ public class EssenceWorldState extends SavedData {
 
     private static final String DATA_NAME = "infinity_essence_state";
     private static final String TAG_COMPLETED = "Completed";
+    private static final String TAG_USED_PLAYERS = "UsedPlayers";
     private static final long PROGRESS_TIMEOUT_TICKS = 6000L; // 5 minutes
 
     private boolean globalCompleted = false;
+    private final Set<UUID> usedSurvivalUltimatePlayers = new HashSet<>();
 
     private record AttemptProgress(int count, long lastTick, UUID lastItemA, UUID lastItemB) {}
 
@@ -36,12 +43,26 @@ public class EssenceWorldState extends SavedData {
     public static EssenceWorldState load(CompoundTag tag) {
         EssenceWorldState state = new EssenceWorldState();
         state.globalCompleted = tag.getBoolean(TAG_COMPLETED);
+        if (tag.contains(TAG_USED_PLAYERS, Tag.TAG_LIST)) {
+            ListTag list = tag.getList(TAG_USED_PLAYERS, Tag.TAG_STRING);
+            for (int i = 0; i < list.size(); i++) {
+                try {
+                    state.usedSurvivalUltimatePlayers.add(UUID.fromString(list.getString(i)));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        }
         return state;
     }
 
     @Override
     public CompoundTag save(CompoundTag tag) {
         tag.putBoolean(TAG_COMPLETED, globalCompleted);
+        ListTag list = new ListTag();
+        for (UUID id : usedSurvivalUltimatePlayers) {
+            list.add(StringTag.valueOf(id.toString()));
+        }
+        tag.put(TAG_USED_PLAYERS, list);
         return tag;
     }
 
@@ -49,8 +70,19 @@ public class EssenceWorldState extends SavedData {
         return globalCompleted;
     }
 
+    public void markSurvivalUltimateUsed(UUID playerId) {
+        if (usedSurvivalUltimatePlayers.add(playerId)) {
+            attempts.remove(playerId);
+            setDirty();
+        }
+    }
+
+    public boolean hasUsedSurvivalUltimate(UUID playerId) {
+        return usedSurvivalUltimatePlayers.contains(playerId);
+    }
+
     public boolean recordAttemptAndCheckComplete(UUID playerId, long gameTime, UUID itemAId, UUID itemBId) {
-        if (globalCompleted) {
+        if (globalCompleted || usedSurvivalUltimatePlayers.contains(playerId)) {
             return false;
         }
         AttemptProgress prev = attempts.get(playerId);
