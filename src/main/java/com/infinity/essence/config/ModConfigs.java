@@ -257,102 +257,120 @@ public class ModConfigs {
         ).translation("infinity_essence.configuration.commands").push("commands");
 
         // --- 1. 购买 ---
+        BUILDER.comment("购买空白原液桶（/essence 或 /essence buy）")
+                .translation("infinity_essence.configuration.commands_buy")
+                .push("buy");
+
         ENABLE_BUY_COMMAND = BUILDER
-                .comment("【购买】开关：是否启用 /essence buy（或主手拿岩浆桶输入 /essence）购买空白原液桶（默认 true）")
+                .comment("开关：是否启用 /essence buy（或主手拿岩浆桶输入 /essence）购买空白原液桶（默认 true）")
                 .translation("infinity_essence.configuration.enableBuyCommand")
                 .define("enableBuyCommand", true);
 
         CONSUME_LAVA_BUCKET = BUILDER
-                .comment("【购买】购买空白原液桶时是否消耗主手的岩浆桶（默认 true；改为 false 后仍需主手拿着岩浆桶参与，但不消耗）")
+                .comment("购买空白原液桶时是否消耗主手的岩浆桶（默认 true；改为 false 后仍需主手拿着岩浆桶参与，但不消耗）")
                 .translation("infinity_essence.configuration.consumeLavaBucket")
                 .define("consumeLavaBucket", true);
 
         BUY_COST_MODE = BUILDER
-                .comment("【购买】经验递增机制：MULTIPLY(倍率递增)/LINEAR(线性递增)/FIXED(固定消耗)/FREE(免费)，默认 MULTIPLY")
+                .comment("经验递增机制：MULTIPLY(倍率递增)/LINEAR(线性递增)/FIXED(固定消耗)/FREE(免费)，默认 MULTIPLY")
                 .translation("infinity_essence.configuration.buyCostMode")
                 .defineEnum("buyCostMode", CostMode.MULTIPLY);
 
         BUY_COST_UNIT = BUILDER
-                .comment("【购买】经验消耗单位：LEVELS(经验等级)/POINTS(经验点数)，默认 LEVELS")
+                .comment("经验消耗单位：LEVELS(经验等级)/POINTS(经验点数)，默认 LEVELS")
                 .translation("infinity_essence.configuration.buyCostUnit")
                 .defineEnum("buyCostUnit", CostUnit.LEVELS);
 
         BUY_BASE_COST = BUILDER
-                .comment("【购买】初始值（或 FIXED 模式的固定消耗值，默认 7）")
+                .comment("初始值（或 FIXED 模式的固定消耗值，默认 7）")
                 .translation("infinity_essence.configuration.buyBaseCost")
                 .defineInRange("buyBaseCost", 7, 0, 1000000);
 
         BUY_COST_MULTIPLIER = BUILDER
-                .comment("【购买】MULTIPLY 模式的每次倍率（默认 2.0，即翻倍）")
+                .comment("MULTIPLY 模式的每次倍率（默认 2.0，即翻倍）")
                 .translation("infinity_essence.configuration.buyCostMultiplier")
                 .defineInRange("buyCostMultiplier", 2.0, 1.0, 100.0);
 
         BUY_COST_STEP = BUILDER
-                .comment("【购买】LINEAR 模式的每次固定增量步长（默认 7）")
+                .comment("LINEAR 模式的每次固定增量步长（默认 7）")
                 .translation("infinity_essence.configuration.buyCostStep")
                 .defineInRange("buyCostStep", 7, 0, 1000000);
 
+        BUILDER.pop();
+
         // --- 2. 解绑 ---
+        BUILDER.comment("取消绑定（/essence 或 /essence unbind）")
+                .translation("infinity_essence.configuration.commands_unbind")
+                .push("unbind");
+
         ENABLE_UNBIND_COMMAND = BUILDER
-                .comment("【解绑】开关：是否启用 /essence unbind（或主手拿已绑定/融合原液桶输入 /essence）取消绑定（默认 true）")
+                .comment("开关：是否启用 /essence unbind（或主手拿已绑定/融合原液桶输入 /essence）取消绑定（默认 true）")
                 .translation("infinity_essence.configuration.enableUnbindCommand")
                 .define("enableUnbindCommand", true);
 
         UNBIND_COST_MODE = BUILDER
-                .comment("【解绑】经验递增机制：MULTIPLY(倍率递增)/LINEAR(线性递增)/FIXED(固定消耗)/FREE(免费)，默认 MULTIPLY")
+                .comment("经验递增机制：MULTIPLY(倍率递增)/LINEAR(线性递增)/FIXED(固定消耗)/FREE(免费)，默认 MULTIPLY")
                 .translation("infinity_essence.configuration.unbindCostMode")
                 .defineEnum("unbindCostMode", CostMode.MULTIPLY);
 
         UNBIND_COST_UNIT = BUILDER
-                .comment("【解绑】经验消耗单位：LEVELS(经验等级)/POINTS(经验点数)，默认 LEVELS")
+                .comment("经验消耗单位：LEVELS(经验等级)/POINTS(经验点数)，默认 LEVELS")
                 .translation("infinity_essence.configuration.unbindCostUnit")
                 .defineEnum("unbindCostUnit", CostUnit.LEVELS);
 
         UNBIND_BASE_COST = BUILDER
-                .comment("【解绑】初始值（或 FIXED 模式的固定消耗值，默认 7）")
+                .comment("初始值（或 FIXED 模式的固定消耗值，默认 7）")
                 .translation("infinity_essence.configuration.unbindBaseCost")
                 .defineInRange("unbindBaseCost", 7, 0, 1000000);
 
         UNBIND_COST_MULTIPLIER = BUILDER
-                .comment("【解绑】MULTIPLY 模式的每次倍率（默认 2.0，即翻倍）")
+                .comment("MULTIPLY 模式的每次倍率（默认 2.0，即翻倍）")
                 .translation("infinity_essence.configuration.unbindCostMultiplier")
                 .defineInRange("unbindCostMultiplier", 2.0, 1.0, 100.0);
 
         UNBIND_COST_STEP = BUILDER
-                .comment("【解绑】LINEAR 模式的每次固定增量步长（默认 7）")
+                .comment("LINEAR 模式的每次固定增量步长（默认 7）")
                 .translation("infinity_essence.configuration.unbindCostStep")
                 .defineInRange("unbindCostStep", 7, 0, 1000000);
 
+        BUILDER.pop();
+
         // --- 3. 复制 ---
+        BUILDER.comment("复制空白原液桶（必须输全 /essence copy）")
+                .translation("infinity_essence.configuration.commands_copy")
+                .push("copy");
+
         ENABLE_COPY_COMMAND = BUILDER
-                .comment("【复制】开关：是否启用 /essence copy（必须输全指令；主手拿未绑定/已绑定/融合原液桶均可复制空白原液桶，默认 true）")
+                .comment("开关：是否启用 /essence copy（必须输全指令；主手拿未绑定/已绑定/融合原液桶均可复制空白原液桶，默认 true）")
                 .translation("infinity_essence.configuration.enableCopyCommand")
                 .define("enableCopyCommand", true);
 
         COPY_COST_MODE = BUILDER
-                .comment("【复制】经验递增机制：MULTIPLY(倍率递增)/LINEAR(线性递增)/FIXED(固定消耗)/FREE(免费)，默认 MULTIPLY")
+                .comment("经验递增机制：MULTIPLY(倍率递增)/LINEAR(线性递增)/FIXED(固定消耗)/FREE(免费)，默认 MULTIPLY")
                 .translation("infinity_essence.configuration.copyCostMode")
                 .defineEnum("copyCostMode", CostMode.MULTIPLY);
 
         COPY_COST_UNIT = BUILDER
-                .comment("【复制】经验消耗单位：LEVELS(经验等级)/POINTS(经验点数)，默认 LEVELS")
+                .comment("经验消耗单位：LEVELS(经验等级)/POINTS(经验点数)，默认 LEVELS")
                 .translation("infinity_essence.configuration.copyCostUnit")
                 .defineEnum("copyCostUnit", CostUnit.LEVELS);
 
         COPY_BASE_COST = BUILDER
-                .comment("【复制】初始值（或 FIXED 模式的固定消耗值，默认 15；因无需岩浆桶故默认高于购买）")
+                .comment("初始值（或 FIXED 模式的固定消耗值，默认 15；因无需岩浆桶故默认高于购买）")
                 .translation("infinity_essence.configuration.copyBaseCost")
                 .defineInRange("copyBaseCost", 15, 0, 1000000);
 
         COPY_COST_MULTIPLIER = BUILDER
-                .comment("【复制】MULTIPLY 模式的每次倍率（默认 2.0，即翻倍）")
+                .comment("MULTIPLY 模式的每次倍率（默认 2.0，即翻倍）")
                 .translation("infinity_essence.configuration.copyCostMultiplier")
                 .defineInRange("copyCostMultiplier", 2.0, 1.0, 100.0);
 
         COPY_COST_STEP = BUILDER
-                .comment("【复制】LINEAR 模式的每次固定增量步长（默认 15）")
+                .comment("LINEAR 模式的每次固定增量步长（默认 15）")
                 .translation("infinity_essence.configuration.copyCostStep")
                 .defineInRange("copyCostStep", 15, 0, 1000000);
+
+        BUILDER.pop();
 
         // --- 通用 ---
         CREATIVE_MODE_FREE = BUILDER
@@ -365,9 +383,13 @@ public class ModConfigs {
         // 2. 合成、安全边界与数据延续
         BUILDER.comment(
                 "==========================================",
-                "2. 合成、安全边界与数据延续设置（支持方块与非方块任意物品，全部支持热加载）",
+                "2. 合成、数据延续与黑白名单设置（支持方块与非方块任意物品，全部支持热加载）",
                 "=========================================="
         ).translation("infinity_essence.configuration.crafting").push("crafting");
+
+        BUILDER.comment("绑定合成设置")
+                .translation("infinity_essence.configuration.crafting_binding")
+                .push("binding");
 
         REQUIRED_ITEM_COUNT = BUILDER
                 .comment("工作台无序合成绑定原液桶所需的相同方块/物品数量（默认 1，可改为 9 等；不可堆叠物品上限自动适配为 8）")
@@ -379,18 +401,24 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.preventEssenceRecursion")
                 .define("preventEssenceRecursion", true);
 
+        BUILDER.pop();
+
+        BUILDER.comment("数据延续（NBT 保留）设置")
+                .translation("infinity_essence.configuration.crafting_nbt")
+                .push("nbt_preservation");
+
         PRESERVE_BLOCK_NBT = BUILDER
-                .comment("【数据延续-方块类】全局开关（默认关闭 false）：关闭时生成的方块为白板默认状态（防刷箱子/潜影盒）；开启后所有方块保留容器与方块实体 NBT")
+                .comment("【方块类】全局开关（默认关闭 false）：关闭时生成的方块为白板默认状态（防刷箱子/潜影盒）；开启后所有方块保留容器与方块实体 NBT")
                 .translation("infinity_essence.configuration.preserveBlockNbt")
                 .define("preserveBlockNbt", false);
 
         PRESERVE_NON_BLOCK_NBT = BUILDER
-                .comment("【数据延续-非方块类】全局开关（默认关闭 false）：关闭时生成的非方块物品为白板默认物品（防刷附魔/收纳袋）；开启后所有非方块物品保留完整附魔与 NBT 数据")
+                .comment("【非方块类】全局开关（默认关闭 false）：关闭时生成的非方块物品为白板默认物品（防刷附魔/收纳袋）；开启后所有非方块物品保留完整附魔与 NBT 数据")
                 .translation("infinity_essence.configuration.preserveNonBlockNbt")
                 .define("preserveNonBlockNbt", false);
 
         PRESERVE_NBT_WHITELIST = BUILDER
-                .comment("【数据延续-指定白名单】单独允许保留 NBT/附魔/容器数据的方块或物品 ID 列表（即使上方全局开关关闭，名单内的物品/方块也会保留数据！例如 \"minecraft:enchanted_book\"）")
+                .comment("【指定白名单】单独允许保留 NBT/附魔/容器数据的方块或物品 ID 列表（即使全局数据延续开关关闭，名单内的物品/方块也会保留数据！例如 \"minecraft:enchanted_book\"）")
                 .translation("infinity_essence.configuration.preserveNbtWhitelist")
                 .defineListAllowEmpty(
                         "preserveNbtWhitelist",
@@ -398,13 +426,19 @@ public class ModConfigs {
                         obj -> obj instanceof String s && ResourceLocation.tryParse(s) != null
                 );
 
+        BUILDER.pop();
+
+        BUILDER.comment("黑名单设置")
+                .translation("infinity_essence.configuration.crafting_blacklist")
+                .push("blacklist");
+
         ENABLE_BLACKLIST = BUILDER
-                .comment("启用额外自定义黑名单（默认开启 true）：仅对「终极融合原液桶（创造）」之外的途径生效；注意内置原版黑名单与关键词禁用（creative / infinity / Ω / ∞，不区分大小写与语言）永久生效且无法移除")
+                .comment("启用额外自定义黑名单（默认开启 true）：自定义黑名单仅对「终极融合原液桶（创造）」之外的途径生效；内置 14 项与关键词禁用（creative / infinity / Ω / ∞，不区分大小写与语言）属于永久黑名单，无法关闭或移除")
                 .translation("infinity_essence.configuration.enableBlacklist")
                 .define("enableBlacklist", true);
 
         BLACKLISTED_IDS = BUILDER
-                .comment("黑名单方块或物品 ID 列表（仅对除「终极融合原液桶（创造）」外的合成、刷取与融合界面生效；原有内置 14 项及含 creative / infinity / Ω / ∞（不区分大小写与语言）的物品已永久锁定无法移除，此处可继续追加额外黑名单）")
+                .comment("自定义黑名单方块或物品 ID 列表（对「终极融合原液桶（创造）」不生效；内置 14 项及含 creative / infinity / Ω / ∞（不区分大小写与语言）的永久黑名单无法移除，此处可继续追加额外黑名单）")
                 .translation("infinity_essence.configuration.blacklistedIds")
                 .defineListAllowEmpty(
                         "blacklistedIds",
@@ -427,8 +461,14 @@ public class ModConfigs {
                         obj -> obj instanceof String s && ResourceLocation.tryParse(s) != null
                 );
 
+        BUILDER.pop();
+
+        BUILDER.comment("终极融合原液桶（生存）白名单设置")
+                .translation("infinity_essence.configuration.crafting_whitelist")
+                .push("whitelist");
+
         SURVIVAL_ULTIMATE_WHITELIST = BUILDER
-                .comment("【终极融合原液桶（生存）白名单】终极融合原液桶（生存）默认仅包含原版生存可获取物品；可在此添加额外的模组物品/方块 ID 加入其中（黑名单优先级永远高于白名单，任何命中内置黑名单、creative/infinity/Ω/∞ 或上方黑名单的物品均无法加入）")
+                .comment("终极融合原液桶（生存）默认仅包含原版生存可获取物品；可在此添加额外的模组物品/方块 ID 加入其中（黑名单优先级永远高于白名单，任何命中永久黑名单或自定义黑名单的物品均无法加入）")
                 .translation("infinity_essence.configuration.survivalUltimateWhitelist")
                 .defineListAllowEmpty(
                         "survivalUltimateWhitelist",
@@ -438,12 +478,18 @@ public class ModConfigs {
 
         BUILDER.pop();
 
+        BUILDER.pop();
+
         // 3. 原液流体与生成机制
         BUILDER.comment(
                 "==========================================",
                 "3. 原液流体流速、范围与遇水生成机制（全部支持热加载）",
                 "=========================================="
         ).translation("infinity_essence.configuration.fluid").push("fluid");
+
+        BUILDER.comment("源头保护与放置行为")
+                .translation("infinity_essence.configuration.fluid_placement")
+                .push("placement");
 
         PROTECT_SOURCE_FROM_WATER = BUILDER
                 .comment("源头保护（默认开启 true）：开启后原液源头接触水不会被消耗；流动原液遇水或流动水遇原液均可正常生成目标方块/结晶")
@@ -459,6 +505,12 @@ public class ModConfigs {
                 .comment("原版含水方块支持（默认开启 true）：允许手持原液桶将原液直接倒入原版可含水方块内部（如台阶、楼梯、活板门、栅栏、树叶、箱子等），保留发光、流动、灌溉/加速/磁吸/传送/恢复等全部效果，并可随时用空桶或空融合桶盛回")
                 .translation("infinity_essence.configuration.enableVanillaWaterloggableSupport")
                 .define("enableVanillaWaterloggableSupport", true);
+
+        BUILDER.pop();
+
+        BUILDER.comment("流速与蔓延范围")
+                .translation("infinity_essence.configuration.fluid_flow")
+                .push("flow");
 
         OVERWORLD_FLOW_TICK_DELAY = BUILDER
                 .comment("普通维度（主世界等）原液流动速度（单位：游戏刻，数值越小流得越快；默认 30 与主世界岩浆一致，原版水为 5）")
@@ -480,6 +532,12 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.netherSpreadRange")
                 .defineInRange("netherSpreadRange", 7, 0, 7);
 
+        BUILDER.pop();
+
+        BUILDER.comment("非方块物品生成机制")
+                .translation("infinity_essence.configuration.fluid_non_block")
+                .push("non_block");
+
         NON_BLOCK_MODE = BUILDER
                 .comment("非方块物品原液接触水时的生成方式：CRYSTAL_BLOCK = 生成可挖掘的「原液结晶块」（默认）；DROP_ITEM = 直接弹出对应物品掉落物")
                 .translation("infinity_essence.configuration.nonBlockMode")
@@ -497,6 +555,8 @@ public class ModConfigs {
 
         BUILDER.pop();
 
+        BUILDER.pop();
+
         // 4. 玩家接触恢复设置（总开关 + 独立开关 + 按游戏刻）
         BUILDER.comment(
                 "==========================================",
@@ -506,7 +566,7 @@ public class ModConfigs {
         ).translation("infinity_essence.configuration.player_recovery").push("player_recovery");
 
         ENABLE_PLAYER_RECOVERY = BUILDER
-                .comment("【总开关】是否启用玩家接触原液的全部恢复与经验效果（默认 true；关闭后下方所有玩家恢复项一并暂停）")
+                .comment("【总开关】是否启用玩家接触原液的全部恢复与经验效果（默认 true；关闭后所有玩家恢复项一并暂停）")
                 .translation("infinity_essence.configuration.enablePlayerRecovery")
                 .define("enablePlayerRecovery", true);
 
@@ -514,6 +574,10 @@ public class ModConfigs {
                 .comment("玩家接触原液触发恢复与经验的间隔游戏刻数（默认 20 刻）")
                 .translation("infinity_essence.configuration.playerEffectIntervalTicks")
                 .defineInRange("playerEffectIntervalTicks", 20, 1, 12000);
+
+        BUILDER.comment("经验获取")
+                .translation("infinity_essence.configuration.recovery_xp")
+                .push("xp");
 
         ENABLE_XP_GAIN = BUILDER
                 .comment("【独立开关】是否启用经验获取（默认 true）")
@@ -530,6 +594,12 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.xpPerIntervalMax")
                 .defineInRange("xpPerIntervalMax", 3, 0, 10000);
 
+        BUILDER.pop();
+
+        BUILDER.comment("生命值回复")
+                .translation("infinity_essence.configuration.recovery_health")
+                .push("health");
+
         ENABLE_HEALTH_RECOVERY = BUILDER
                 .comment("【独立开关】是否启用生命值回复（默认 true）")
                 .translation("infinity_essence.configuration.enableHealthRecovery")
@@ -544,6 +614,12 @@ public class ModConfigs {
                 .comment("每周期额外固定回复的生命值（默认 0.0）")
                 .translation("infinity_essence.configuration.healFlatPerInterval")
                 .defineInRange("healFlatPerInterval", 0.0, 0.0, 10000.0);
+
+        BUILDER.pop();
+
+        BUILDER.comment("饱食度回复")
+                .translation("infinity_essence.configuration.recovery_food")
+                .push("food");
 
         ENABLE_FOOD_RECOVERY = BUILDER
                 .comment("【独立开关】是否启用饱食度回复（默认 true）")
@@ -560,6 +636,12 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.foodFlatPerInterval")
                 .defineInRange("foodFlatPerInterval", 0.0, 0.0, 20.0);
 
+        BUILDER.pop();
+
+        BUILDER.comment("隐藏饱和度回复")
+                .translation("infinity_essence.configuration.recovery_saturation")
+                .push("saturation");
+
         ENABLE_SATURATION_RECOVERY = BUILDER
                 .comment("【独立开关】是否启用隐藏饱和度回复（默认 true）")
                 .translation("infinity_essence.configuration.enableSaturationRecovery")
@@ -575,6 +657,12 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.saturationFlatPerInterval")
                 .defineInRange("saturationFlatPerInterval", 0.0, 0.0, 20.0);
 
+        BUILDER.pop();
+
+        BUILDER.comment("全身耐久度回复")
+                .translation("infinity_essence.configuration.recovery_durability")
+                .push("durability");
+
         ENABLE_DURABILITY_RECOVERY = BUILDER
                 .comment("【独立开关】是否启用全身物品耐久度回复（默认 true）")
                 .translation("infinity_essence.configuration.enableDurabilityRecovery")
@@ -589,6 +677,8 @@ public class ModConfigs {
                 .comment("每周期额外固定回复的物品耐久点数（默认 0.0）")
                 .translation("infinity_essence.configuration.durabilityFlatPerInterval")
                 .defineInRange("durabilityFlatPerInterval", 0.0, 0.0, 100000.0);
+
+        BUILDER.pop();
 
         BUILDER.pop();
 
@@ -674,9 +764,13 @@ public class ModConfigs {
         BUILDER.comment(
                 "==========================================",
                 "8. 专属原液效果设置（全部支持热加载）",
-                "含：骨粉原液 9×9 灌溉催熟、时钟原液 9×9×9 时间加速、牛奶桶净化、磁石吸物、末影珍珠传送、金苹果/附魔金苹果增益。",
+                "含：骨粉原液 9×9 灌溉催熟、时钟原液 9×9×9 时间加速、末影珍珠传送、附魔书附魔升级、磁石吸物、牛奶净化、金苹果增益与砂轮拆解。",
                 "=========================================="
         ).translation("infinity_essence.configuration.special_essence").push("special_essence");
+
+        BUILDER.comment("骨粉原液（灌溉与催熟）")
+                .translation("infinity_essence.configuration.special_bone_meal")
+                .push("bone_meal");
 
         ENABLE_BONE_MEAL_ESSENCE_EFFECT = BUILDER
                 .comment("启用「骨粉-原液桶」源头专属效果（默认 true）：像原版水一样灌溉周围耕地，并加速耕地上作物生长")
@@ -702,6 +796,12 @@ public class ModConfigs {
                 .comment("骨粉原液每周期对每株未成熟作物直接施加一次骨粉催熟的概率（默认 0.25 即 25%）")
                 .translation("infinity_essence.configuration.boneMealDirectApplyChance")
                 .defineInRange("boneMealDirectApplyChance", 0.25, 0.0, 1.0);
+
+        BUILDER.pop();
+
+        BUILDER.comment("时钟原液（时间加速）")
+                .translation("infinity_essence.configuration.special_clock")
+                .push("clock");
 
         ENABLE_CLOCK_ESSENCE_EFFECT = BUILDER
                 .comment("启用「时钟-原液桶」源头专属效果（默认 true）：以源头为中心对 9×9×9 正方体空间内机器与方块进行时间加速（参考加速火把与时间洪流怀表）")
@@ -737,25 +837,11 @@ public class ModConfigs {
                         obj -> obj instanceof String s && ResourceLocation.tryParse(s) != null
                 );
 
-        ENABLE_MILK_ESSENCE_EFFECT = BUILDER
-                .comment("启用「牛奶桶-原液桶」接触净化效果（默认 true）：接触时自动清除玩家所有负面药水效果，不清除正面增益")
-                .translation("infinity_essence.configuration.enableMilkEssenceEffect")
-                .define("enableMilkEssenceEffect", true);
+        BUILDER.pop();
 
-        ENABLE_LODESTONE_ESSENCE_EFFECT = BUILDER
-                .comment("启用「磁石-原液桶」源头磁铁吸物效果（默认 true）：以源头为中心缓慢牵引周围掉落物与经验球汇聚到源头处")
-                .translation("infinity_essence.configuration.enableLodestoneEssenceEffect")
-                .define("enableLodestoneEssenceEffect", true);
-
-        LODESTONE_RADIUS = BUILDER
-                .comment("磁石原液源头吸物正方体半径（默认 4，即 9×9×9 范围，上限 16）")
-                .translation("infinity_essence.configuration.lodestoneRadius")
-                .defineInRange("lodestoneRadius", 4, 1, 16);
-
-        LODESTONE_PULL_SPEED = BUILDER
-                .comment("磁石原液源头牵引掉落物与经验球的速度系数（默认 0.18，范围 0.02~1.0）")
-                .translation("infinity_essence.configuration.lodestonePullSpeed")
-                .defineInRange("lodestonePullSpeed", 0.18, 0.02, 1.0);
+        BUILDER.comment("末影珍珠原液（传送网络）")
+                .translation("infinity_essence.configuration.special_ender_pearl")
+                .push("ender_pearl");
 
         ENABLE_ENDER_PEARL_ESSENCE_EFFECT = BUILDER
                 .comment("启用「末影珍珠-原液桶」传送点网络效果（默认 true）：放置后自动记录为传送点，支持传送与重命名界面")
@@ -777,15 +863,11 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.enderPearlTeleportXpLevels")
                 .defineInRange("enderPearlTeleportXpLevels", 0, 0, 100);
 
-        ENABLE_GOLDEN_APPLE_ESSENCE_EFFECT = BUILDER
-                .comment("启用「金苹果-原液桶」接触增益效果（默认 true）：接触即获得原版金苹果效果（生命恢复 II 5秒 + 伤害吸收 I 2分钟），离开后保留完整持续时间")
-                .translation("infinity_essence.configuration.enableGoldenAppleEssenceEffect")
-                .define("enableGoldenAppleEssenceEffect", true);
+        BUILDER.pop();
 
-        ENABLE_ENCHANTED_GOLDEN_APPLE_ESSENCE_EFFECT = BUILDER
-                .comment("启用「附魔金苹果-原液桶」接触增益效果（默认 true）：接触即获得原版附魔金苹果效果（生命恢复 II 20秒 + 伤害吸收 IV 2分钟 + 抗性提升 I 5分钟 + 防火 I 5分钟），离开后保留完整持续时间")
-                .translation("infinity_essence.configuration.enableEnchantedGoldenAppleEssenceEffect")
-                .define("enableEnchantedGoldenAppleEssenceEffect", true);
+        BUILDER.comment("附魔书原液（附魔与升级）")
+                .translation("infinity_essence.configuration.special_enchanted_book")
+                .push("enchanted_book");
 
         ENABLE_ENCHANTED_BOOK_ESSENCE_EFFECT = BUILDER
                 .comment("启用「附魔书-原液桶」自动附魔效果（默认 true）：自动保留绑定附魔书的附魔数据，丢入原液中的书或可附魔装备会自动附加对应附魔（遵守冲突与等级规则）")
@@ -798,7 +880,7 @@ public class ModConfigs {
                 .define("enableEnchantedBookBucketUpgrade", true);
 
         ALLOW_EXCEED_MAX_ENCHANTMENT_LEVEL = BUILDER
-                .comment("允许突破原版附魔上限（默认 false）：关闭时严格遵循各附魔自身的原版生存上限；开启后多级附魔原液桶可在工作台升级至下方自定义最高等级（超限附魔通过丢入对应原液池赋予物品；单级附魔如经验修补仍保持 1 级）")
+                .comment("允许突破原版附魔上限（默认 false）：关闭时严格遵循各附魔自身的原版生存上限；开启后多级附魔原液桶可在工作台升级至自定义最高等级（超限附魔通过丢入对应原液池赋予物品；单级附魔如经验修补仍保持 1 级）")
                 .translation("infinity_essence.configuration.allowExceedMaxEnchantmentLevel")
                 .define("allowExceedMaxEnchantmentLevel", false);
 
@@ -807,10 +889,54 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.enchantedBookUpgradeMaxLevel")
                 .defineInRange("enchantedBookUpgradeMaxLevel", 10, 1, 255);
 
+        BUILDER.pop();
+
+        BUILDER.comment("磁石原液（范围吸物）")
+                .translation("infinity_essence.configuration.special_lodestone")
+                .push("lodestone");
+
+        ENABLE_LODESTONE_ESSENCE_EFFECT = BUILDER
+                .comment("启用「磁石-原液桶」源头磁铁吸物效果（默认 true）：以源头为中心缓慢牵引周围掉落物与经验球汇聚到源头处")
+                .translation("infinity_essence.configuration.enableLodestoneEssenceEffect")
+                .define("enableLodestoneEssenceEffect", true);
+
+        LODESTONE_RADIUS = BUILDER
+                .comment("磁石原液源头吸物正方体半径（默认 4，即 9×9×9 范围，上限 16）")
+                .translation("infinity_essence.configuration.lodestoneRadius")
+                .defineInRange("lodestoneRadius", 4, 1, 16);
+
+        LODESTONE_PULL_SPEED = BUILDER
+                .comment("磁石原液源头牵引掉落物与经验球的速度系数（默认 0.18，范围 0.02~1.0）")
+                .translation("infinity_essence.configuration.lodestonePullSpeed")
+                .defineInRange("lodestonePullSpeed", 0.18, 0.02, 1.0);
+
+        BUILDER.pop();
+
+        BUILDER.comment("其他专属效果（牛奶/金苹果/砂轮）")
+                .translation("infinity_essence.configuration.special_misc")
+                .push("misc_effects");
+
+        ENABLE_MILK_ESSENCE_EFFECT = BUILDER
+                .comment("启用「牛奶桶-原液桶」接触净化效果（默认 true）：接触时自动清除玩家所有负面药水效果，不清除正面增益")
+                .translation("infinity_essence.configuration.enableMilkEssenceEffect")
+                .define("enableMilkEssenceEffect", true);
+
+        ENABLE_GOLDEN_APPLE_ESSENCE_EFFECT = BUILDER
+                .comment("启用「金苹果-原液桶」接触增益效果（默认 true）：接触即获得原版金苹果效果（生命恢复 II 5秒 + 伤害吸收 I 2分钟），离开后保留完整持续时间")
+                .translation("infinity_essence.configuration.enableGoldenAppleEssenceEffect")
+                .define("enableGoldenAppleEssenceEffect", true);
+
+        ENABLE_ENCHANTED_GOLDEN_APPLE_ESSENCE_EFFECT = BUILDER
+                .comment("启用「附魔金苹果-原液桶」接触增益效果（默认 true）：接触即获得原版附魔金苹果效果（生命恢复 II 20秒 + 伤害吸收 IV 2分钟 + 抗性提升 I 5分钟 + 防火 I 5分钟），离开后保留完整持续时间")
+                .translation("infinity_essence.configuration.enableEnchantedGoldenAppleEssenceEffect")
+                .define("enableEnchantedGoldenAppleEssenceEffect", true);
+
         ENABLE_GRINDSTONE_ESSENCE_EFFECT = BUILDER
                 .comment("启用「砂轮-原液桶」附魔拆解效果（默认 true）：将多附魔书或已附魔物品丢入砂轮原液中，自动将非诅咒附魔逐条拆分为单个种类的附魔书（保留原物品、重置铁砧惩罚，诅咒附魔保留在原物品/书上）")
                 .translation("infinity_essence.configuration.enableGrindstoneEssenceEffect")
                 .define("enableGrindstoneEssenceEffect", true);
+
+        BUILDER.pop();
 
         BUILDER.pop();
 
@@ -820,6 +946,10 @@ public class ModConfigs {
                 "9. 机械动力（Create）联动设置（未安装机械动力时自动跳过，全部支持热加载）",
                 "=========================================="
         ).translation("infinity_essence.configuration.create_compat").push("create_compat");
+
+        BUILDER.comment("动力钻头优化")
+                .translation("infinity_essence.configuration.create_drill")
+                .push("drill");
 
         ENABLE_CREATE_DRILL_COMPAT = BUILDER
                 .comment("启用机械动力动力钻头优化（默认 true）：挖掘原液与水之间的生成物时，像原版圆石机一样不摧毁方块、仅重置进度并直接产出物品，大幅降低方块更新与流体计算开销")
@@ -831,13 +961,19 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.drillOptimizeWithoutCollector")
                 .define("drillOptimizeWithoutCollector", false);
 
+        BUILDER.pop();
+
+        BUILDER.comment("水车驱动加成")
+                .translation("infinity_essence.configuration.create_water_wheel")
+                .push("water_wheel");
+
         ENABLE_CREATE_WATER_WHEEL_COMPAT = BUILDER
                 .comment("启用原液驱动机械动力水车与大型水车加成（默认 true）")
                 .translation("infinity_essence.configuration.enableCreateWaterWheelCompat")
                 .define("enableCreateWaterWheelCompat", true);
 
         WATER_WHEEL_SPEED_MODE = BUILDER
-                .comment("原液驱动水车转速模式：MULTIPLY = 按原版水车倍率（默认）；FIXED = 使用下方固定 RPM 数值")
+                .comment("原液驱动水车转速模式：MULTIPLY = 按原版水车倍率（默认）；FIXED = 使用固定 RPM 数值")
                 .translation("infinity_essence.configuration.waterWheelSpeedMode")
                 .defineEnum("waterWheelSpeedMode", CreateValueMode.MULTIPLY);
 
@@ -857,7 +993,7 @@ public class ModConfigs {
                 .defineInRange("largeWaterWheelFixedSpeed", 16.0, 1.0, 256.0);
 
         WATER_WHEEL_STRESS_MODE = BUILDER
-                .comment("原液驱动水车总应力模式：MULTIPLY = 按原版水车总应力倍率（默认）；FIXED = 使用下方固定总应力 SU 数值")
+                .comment("原液驱动水车总应力模式：MULTIPLY = 按原版水车总应力倍率（默认）；FIXED = 使用固定总应力 SU 数值")
                 .translation("infinity_essence.configuration.waterWheelStressMode")
                 .defineEnum("waterWheelStressMode", CreateValueMode.MULTIPLY);
 
@@ -876,13 +1012,19 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.largeWaterWheelFixedStress")
                 .defineInRange("largeWaterWheelFixedStress", 2048.0, 0.0, 16777216.0);
 
+        BUILDER.pop();
+
+        BUILDER.comment("背罐自动充气")
+                .translation("infinity_essence.configuration.create_backtank")
+                .push("backtank");
+
         ENABLE_CREATE_BACKTANK_REFILL = BUILDER
                 .comment("启用接触原液时补充机械动力背罐压缩空气（默认 true；覆盖盔甲栏、物品栏、背包、副手、鼠标与饰品栏的铜背罐/下界合金背罐及附属背罐，与玩家恢复周期同步）")
                 .translation("infinity_essence.configuration.enableCreateBacktankRefill")
                 .define("enableCreateBacktankRefill", true);
 
         REFILL_BACKTANKS_IN_CONTAINERS = BUILDER
-                .comment("同时为背包与容器内的背罐充气（默认 true；支持机械动力储物 FXNT 背包含穿戴/打开状态、精妙背包、机械动力可穿戴工具箱、潜影盒、收纳袋及所有 NeoForge 容器背包）")
+                .comment("同时为背包与容器内的背罐充气（默认 true；支持机械动力储物 FXNT 背包含穿戴/打开状态、精妙背包、机械动力可穿戴工具箱、潜影盒、收纳袋及所有 Forge 容器背包）")
                 .translation("infinity_essence.configuration.refillBacktanksInContainers")
                 .define("refillBacktanksInContainers", true);
 
@@ -895,6 +1037,8 @@ public class ModConfigs {
                 .comment("每周期额外固定回复的背罐压缩空气量（默认 0.0）")
                 .translation("infinity_essence.configuration.backtankAirFlatPerInterval")
                 .defineInRange("backtankAirFlatPerInterval", 0.0, 0.0, 100000.0);
+
+        BUILDER.pop();
 
         BUILDER.pop();
     }
@@ -1261,14 +1405,18 @@ public class ModConfigs {
         };
     }
 
+    public static boolean isPermanentlyBlacklisted(@Nullable ResourceLocation id) {
+        if (id == null) {
+            return false;
+        }
+        return IMMUTABLE_BLACKLIST_IDS.contains(id) || matchesImmutableBlacklistKeyword(id);
+    }
+
     public static boolean isBlacklisted(@Nullable ResourceLocation id) {
         if (id == null) {
             return false;
         }
-        if (IMMUTABLE_BLACKLIST_IDS.contains(id)) {
-            return true;
-        }
-        if (matchesImmutableBlacklistKeyword(id)) {
+        if (isPermanentlyBlacklisted(id)) {
             return true;
         }
         return enableBlacklist && blacklistedIds.contains(id);

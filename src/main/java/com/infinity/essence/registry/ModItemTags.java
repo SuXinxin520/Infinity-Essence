@@ -29,6 +29,7 @@ public final class ModItemTags {
     public static final String TAG_FUSED_FAVORITE_IDS = "InfinityFusedFavoriteIds";
     public static final String TAG_SOUL_BOUND = "InfinitySoulBound";
     public static final String TAG_EMPTY_VOID_MODE = "InfinityEmptyVoidMode";
+    public static final String TAG_PRISTINE = "InfinityPristine";
 
     private ModItemTags() {}
 

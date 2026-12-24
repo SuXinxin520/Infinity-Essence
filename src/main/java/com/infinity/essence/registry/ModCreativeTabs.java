@@ -2,6 +2,7 @@ package com.infinity.essence.registry;
 
 import com.infinity.essence.InfinityEssenceMod;
 import com.infinity.essence.item.EssenceBucketItem;
+import com.infinity.essence.item.FusedEssenceBucketItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -44,7 +45,7 @@ public class ModCreativeTabs {
                         output.accept(EssenceBucketItem.createBoundBucket(Blocks.DEEPSLATE_REDSTONE_ORE));
                         output.accept(EssenceBucketItem.createBoundBucket(Blocks.NETHER_QUARTZ_ORE));
 
-                        output.accept(ModItems.ULTIMATE_ESSENCE_BUCKET.get());
+                        output.accept(FusedEssenceBucketItem.createPristineUltimateBucket());
                         output.accept(ModItems.CREATIVE_ULTIMATE_ESSENCE_BUCKET.get());
                     })
                     .build());

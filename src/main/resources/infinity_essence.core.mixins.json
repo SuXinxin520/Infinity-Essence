@@ -7,8 +7,7 @@
   "mixins": [
     "LevelChunkMixin",
     "BlockLightEngineMixin",
-    "BucketItemMixin",
-    "AbstractContainerMenuMixin"
+    "BucketItemMixin"
   ],
   "client": [
     "RenderChunkRegionMixin"

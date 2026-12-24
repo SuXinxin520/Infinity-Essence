@@ -7,6 +7,7 @@ import com.infinity.essence.data.EssenceCatalog;
 import com.infinity.essence.data.EssenceCatalog.SortMode;
 import com.infinity.essence.data.EssenceEntry;
 import com.infinity.essence.fluid.EssenceFluid;
+import com.infinity.essence.fluidlog.EssenceLogEntry;
 import com.infinity.essence.fluidlog.EssenceLogManager;
 import com.infinity.essence.registry.ModBlocks;
 import com.infinity.essence.registry.ModItemTags;
@@ -99,6 +100,21 @@ public class FusedEssenceBucketItem extends BucketItem {
         return stack;
     }
 
+    public static ItemStack createPristineUltimateBucket() {
+        ItemStack stack = new ItemStack(ModItems.ULTIMATE_ESSENCE_BUCKET.get());
+        ModItemTags.setBoolean(stack, ModItemTags.TAG_PRISTINE, true);
+        return stack;
+    }
+
+    public static boolean isPristine(ItemStack stack) {
+        return stack.is(ModItems.ULTIMATE_ESSENCE_BUCKET.get())
+                && ModItemTags.getBoolean(stack, ModItemTags.TAG_PRISTINE);
+    }
+
+    public static void clearPristine(ItemStack stack) {
+        stack.removeTagKey(ModItemTags.TAG_PRISTINE);
+    }
+
     public static ItemStack createSoulBoundCreativeUltimate() {
         ItemStack stack = new ItemStack(ModItems.CREATIVE_ULTIMATE_ESSENCE_BUCKET.get());
         ModItemTags.setBoolean(stack, ModItemTags.TAG_SOUL_BOUND, true);
@@ -146,6 +162,35 @@ public class FusedEssenceBucketItem extends BucketItem {
         List<ResourceLocation> updated = new ArrayList<>(existing);
         updated.add(canonical);
         ModItemTags.setIdList(stack, ModItemTags.TAG_FUSED_POURED_IDS, updated);
+    }
+
+    public static void unmarkPoured(ItemStack stack, @Nullable ResourceLocation canonicalId) {
+        if (canonicalId == null) {
+            return;
+        }
+        List<ResourceLocation> existing = ModItemTags.getIdList(stack, ModItemTags.TAG_FUSED_POURED_IDS);
+        if (!existing.contains(canonicalId)) {
+            return;
+        }
+        List<ResourceLocation> updated = new ArrayList<>(existing);
+        updated.remove(canonicalId);
+        if (updated.isEmpty()) {
+            stack.removeTagKey(ModItemTags.TAG_FUSED_POURED_IDS);
+        } else {
+            ModItemTags.setIdList(stack, ModItemTags.TAG_FUSED_POURED_IDS, updated);
+        }
+    }
+
+    @Nullable
+    private static ResourceLocation resolveSourceCanonicalId(Level level, BlockPos pos) {
+        EssenceLogEntry logged = EssenceLogManager.getEntry(level, pos);
+        if (logged != null && logged.hasBoundTarget()) {
+            return EssenceEntry.resolveCanonicalItemId(logged.boundBlockId(), logged.boundItemId());
+        }
+        if (level.getBlockEntity(pos) instanceof EssenceFluidBlockEntity be && be.hasBoundTarget()) {
+            return EssenceEntry.resolveCanonicalItemId(be.getBoundBlockId(), be.getBoundItemId());
+        }
+        return null;
     }
 
     public static Set<ResourceLocation> getFavoriteIds(ItemStack stack) {
@@ -231,7 +276,9 @@ public class FusedEssenceBucketItem extends BucketItem {
                 yield filtered;
             }
             case ULTIMATE_SURVIVAL -> EssenceCatalog.getSurvivalCatalog(registries);
-            case ULTIMATE_CREATIVE -> EssenceCatalog.getCreativeCatalog(registries);
+            case ULTIMATE_CREATIVE -> isSoulBound(stack)
+                    ? EssenceCatalog.getUnrestrictedCreativeCatalog(registries)
+                    : EssenceCatalog.getCreativeCatalog(registries);
         };
         return EssenceCatalog.sortEntries(base, getSortMode(stack), registries, tier == Tier.ULTIMATE_CREATIVE);
     }
@@ -358,10 +405,12 @@ public class FusedEssenceBucketItem extends BucketItem {
                 if (level.mayInteract(player, hitPos)) {
                     boolean suppressAddToInventory = player.getAbilities().instabuild || isEmptyVoidMode(stack);
                     if (EssenceLogManager.isEssenceLogged(level, hitPos)) {
+                        ResourceLocation scoopedId = !level.isClientSide ? resolveSourceCanonicalId(level, hitPos) : null;
                         ItemStack picked = EssenceLogManager.pickupFromBlock(player, level, hitPos);
                         if (!picked.isEmpty()) {
-                            if (!level.isClientSide && !suppressAddToInventory) {
-                                if (!player.getInventory().add(picked)) {
+                            if (!level.isClientSide) {
+                                unmarkPoured(stack, scoopedId);
+                                if (!suppressAddToInventory && !player.getInventory().add(picked)) {
                                     player.drop(picked, false);
                                 }
                             }
@@ -371,10 +420,13 @@ public class FusedEssenceBucketItem extends BucketItem {
                     }
                     BlockState state = level.getBlockState(hitPos);
                     if (state.getBlock() instanceof BucketPickup bucketPickup) {
+                        ResourceLocation scoopedId = (!level.isClientSide && state.is(ModBlocks.ESSENCE_FLUID_BLOCK.get()))
+                                ? resolveSourceCanonicalId(level, hitPos) : null;
                         ItemStack picked = bucketPickup.pickupBlock(level, hitPos, state);
                         if (!picked.isEmpty()) {
-                            if (!level.isClientSide && !suppressAddToInventory) {
-                                if (!player.getInventory().add(picked)) {
+                            if (!level.isClientSide) {
+                                unmarkPoured(stack, scoopedId);
+                                if (!suppressAddToInventory && !player.getInventory().add(picked)) {
                                     player.drop(picked, false);
                                 }
                             }
@@ -396,8 +448,10 @@ public class FusedEssenceBucketItem extends BucketItem {
                 if (level.mayInteract(player, hitPos)) {
                     if (EssenceLogManager.isEssenceLogged(level, hitPos)) {
                         if (!level.isClientSide) {
+                            ResourceLocation scoopedId = resolveSourceCanonicalId(level, hitPos);
                             EssenceLogManager.removeEssenceLogged(level, hitPos, true, true);
                             ModItemTags.setBoolean(stack, ModItemTags.TAG_FUSED_EMPTY, false);
+                            unmarkPoured(stack, scoopedId);
                         }
                         level.playSound(player, hitPos, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 1.0F, 1.1F);
                         level.playSound(player, hitPos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7F, 1.25F);
@@ -406,8 +460,10 @@ public class FusedEssenceBucketItem extends BucketItem {
                     BlockState state = level.getBlockState(hitPos);
                     if (state.is(ModBlocks.ESSENCE_FLUID_BLOCK.get()) && state.getValue(LiquidBlock.LEVEL) == 0) {
                         if (!level.isClientSide) {
+                            ResourceLocation scoopedId = resolveSourceCanonicalId(level, hitPos);
                             level.setBlock(hitPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL_IMMEDIATE);
                             ModItemTags.setBoolean(stack, ModItemTags.TAG_FUSED_EMPTY, false);
+                            unmarkPoured(stack, scoopedId);
                         }
                         level.playSound(player, hitPos, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 1.0F, 1.1F);
                         level.playSound(player, hitPos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7F, 1.25F);
@@ -465,11 +521,20 @@ public class FusedEssenceBucketItem extends BucketItem {
         }
 
         if (!level.isClientSide) {
+            clearPristine(stack);
             markPoured(stack, selected);
 
-            if (!swappedOut.isEmpty() && !player.getAbilities().instabuild) {
-                if (!player.getInventory().add(swappedOut)) {
-                    player.drop(swappedOut, false);
+            if (!swappedOut.isEmpty()) {
+                if (swappedOut.getItem() instanceof EssenceBucketItem && EssenceBucketItem.hasBoundTarget(swappedOut)) {
+                    ResourceLocation swappedId = EssenceEntry.resolveCanonicalItemId(
+                            EssenceBucketItem.getBoundBlockId(swappedOut),
+                            EssenceBucketItem.getBoundItemId(swappedOut));
+                    unmarkPoured(stack, swappedId);
+                }
+                if (!player.getAbilities().instabuild) {
+                    if (!player.getInventory().add(swappedOut)) {
+                        player.drop(swappedOut, false);
+                    }
                 }
             }
 
