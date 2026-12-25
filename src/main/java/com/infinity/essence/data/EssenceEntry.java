@@ -1,5 +1,6 @@
 package com.infinity.essence.data;
 
+import com.infinity.essence.InfinityEssenceMod;
 import com.infinity.essence.config.ModConfigs;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -28,6 +29,16 @@ public record EssenceEntry(
         ResourceLocation id,
         Optional<CompoundTag> extraNbt
 ) {
+    public static final ResourceLocation CREATIVE_EMPTY_BUCKET_ID =
+            new ResourceLocation(InfinityEssenceMod.MODID, "creative_empty_bucket");
+
+    public static EssenceEntry creativeEmptyBucketEntry() {
+        return new EssenceEntry(false, CREATIVE_EMPTY_BUCKET_ID, Optional.empty());
+    }
+
+    public boolean isCreativeEmptyMode() {
+        return !isBlock && CREATIVE_EMPTY_BUCKET_ID.equals(id);
+    }
     private static final String TAG_IS_BLOCK = "IsBlock";
     private static final String TAG_ID = "Id";
     private static final String TAG_EXTRA_NBT = "ExtraNbt";
@@ -119,6 +130,9 @@ public record EssenceEntry(
     }
 
     public ResourceLocation canonicalItemId() {
+        if (isCreativeEmptyMode()) {
+            return CREATIVE_EMPTY_BUCKET_ID;
+        }
         Item item = resolveItem();
         if (item != Items.AIR) {
             return BuiltInRegistries.ITEM.getKey(item);
@@ -167,6 +181,9 @@ public record EssenceEntry(
     }
 
     public Item resolveItem() {
+        if (isCreativeEmptyMode()) {
+            return Items.BUCKET;
+        }
         if (isBlock) {
             Block block = BuiltInRegistries.BLOCK.getOptional(id).orElse(Blocks.AIR);
             if (block != Blocks.AIR) {
@@ -180,6 +197,9 @@ public record EssenceEntry(
     }
 
     public ItemStack toDisplayStack() {
+        if (isCreativeEmptyMode()) {
+            return new ItemStack(Items.BUCKET, 1);
+        }
         if (!isBlock && ModConfigs.shouldPreserveItemNbt(id) && extraNbt.isPresent()) {
             ItemStack restored = ItemStack.of(extraNbt.get());
             if (!restored.isEmpty()) {
@@ -192,6 +212,9 @@ public record EssenceEntry(
     }
 
     public Component getDisplayName() {
+        if (isCreativeEmptyMode()) {
+            return Component.translatable("item.infinity_essence.creative_empty_mode");
+        }
         if (isBlock) {
             Block block = BuiltInRegistries.BLOCK.getOptional(id).orElse(Blocks.AIR);
             if (block != Blocks.AIR) {

@@ -198,7 +198,7 @@
   "infinity_essence.configuration.crafting_binding": "1. Binding Crafting",
   "infinity_essence.configuration.requiredItemCount": "Required Item Count",
   "infinity_essence.configuration.preventEssenceRecursion": "Prevent Essence Recursion",
-  "infinity_essence.configuration.crafting_nbt": "2. Data Preservation (NBT)",
+  "infinity_essence.configuration.crafting_nbt": "2. Data Preservation",
   "infinity_essence.configuration.preserveBlockNbt": "Preserve Block NBT (Global)",
   "infinity_essence.configuration.preserveNonBlockNbt": "Preserve Non-Block NBT (Global)",
   "infinity_essence.configuration.preserveNbtWhitelist": "Preserve NBT Whitelist",
@@ -207,7 +207,7 @@
   "infinity_essence.configuration.enableBlacklist.tooltip": "Controls the additional custom blacklist (applies everywhere except the Ultimate Fused Essence Bucket (Creative)). The 14 built-in entries and case/language-insensitive creative / infinity / Ω / ∞ bans are permanent and cannot be disabled or removed.",
   "infinity_essence.configuration.blacklistedIds": "Custom Blacklisted IDs",
   "infinity_essence.configuration.blacklistedIds.tooltip": "Additional block or item IDs blocked from binding, farming, and Survival/Fused screens (does not affect Ultimate Fused Essence Bucket (Creative)). The 14 built-in entries and creative / infinity / Ω / ∞ (case- & language-insensitive) bans are permanently locked.",
-  "infinity_essence.configuration.crafting_whitelist": "4. Whitelist (Ultimate Survival)",
+  "infinity_essence.configuration.crafting_whitelist": "4. Whitelist",
   "infinity_essence.configuration.survivalUltimateWhitelist": "Ultimate Fused Bucket (Survival) Whitelist",
   "infinity_essence.configuration.survivalUltimateWhitelist.tooltip": "Ultimate Fused Essence Bucket (Survival) includes vanilla survival-obtainable items by default; add modded item/block IDs here to include them. Both the permanent blacklist and custom blacklist always override the whitelist.",
 

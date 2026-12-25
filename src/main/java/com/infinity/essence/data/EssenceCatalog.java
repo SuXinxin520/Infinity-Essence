@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -19,6 +20,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.text.CollationKey;
 import java.text.Collator;
 import java.util.ArrayList;
@@ -26,6 +29,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -33,8 +37,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Manages Creative-Tab item ordering, Survival All-Items catalog, Creative All-Items catalog,
- * and cached O(N) sorting modes for Fused & Ultimate Essence Buckets (1.20.1 Forge).
+ * Manages Creative-Tab item ordering, 3-tier Ultimate catalogs, and exact tab grouping (1.20.1 Forge):
+ * 1. Unrestricted Creative (soul-bound): ALL items & ALL tabs (including own mod tab & OP/blacklisted items).
+ * 2. Standard Creative: ALL items & tabs EXCEPT permanent blacklist (and own mod items when recursion is prevented).
+ * 3. Survival Ultimate: Vanilla survival-obtainable items + allowed whitelist items only.
  */
 public final class EssenceCatalog {
 
@@ -79,6 +85,8 @@ public final class EssenceCatalog {
             new ResourceLocation("minecraft", "debug_stick"),
             new ResourceLocation("minecraft", "knowledge_book"),
             new ResourceLocation("minecraft", "spawner"),
+            new ResourceLocation("minecraft", "trial_spawner"),
+            new ResourceLocation("minecraft", "vault"),
             new ResourceLocation("minecraft", "end_portal_frame"),
             new ResourceLocation("minecraft", "reinforced_deepslate"),
             new ResourceLocation("minecraft", "petrified_oak_slab"),
@@ -97,11 +105,15 @@ public final class EssenceCatalog {
             ResourceLocation id,
             Component title,
             ItemStack icon,
-            Set<Item> items
+            Set<Item> items,
+            List<Item> orderedItems,
+            @Nullable CreativeModeTab tabRef
     ) {}
 
     public record TabGroup(
             CreativeCategory primary,
+            Component title,
+            ItemStack icon,
             List<CreativeCategory> subTabs
     ) {
         public boolean hasSubTabs() {
@@ -151,42 +163,59 @@ public final class EssenceCatalog {
             return;
         }
 
-        try {
-            CreativeModeTab buildingTab = BuiltInRegistries.CREATIVE_MODE_TAB.get(CreativeModeTabs.BUILDING_BLOCKS);
-            if (buildingTab != null && buildingTab.getDisplayItems().isEmpty() && registries != null) {
-                CreativeModeTabs.tryRebuildTabContents(FeatureFlags.VANILLA_SET, true, registries);
+        CreativeModeTab.ItemDisplayParameters fallbackParams = null;
+        if (registries != null) {
+            try {
+                fallbackParams = new CreativeModeTab.ItemDisplayParameters(FeatureFlags.VANILLA_SET, true, registries);
+                CreativeModeTab buildingTab = BuiltInRegistries.CREATIVE_MODE_TAB.get(CreativeModeTabs.BUILDING_BLOCKS);
+                if (buildingTab != null && buildingTab.getDisplayItems().isEmpty()) {
+                    CreativeModeTabs.tryRebuildTabContents(FeatureFlags.VANILLA_SET, true, registries);
+                }
+            } catch (Throwable t) {
+                InfinityEssenceMod.LOGGER.debug("CreativeModeTabs rebuild skipped: {}", t.toString());
             }
-        } catch (Throwable t) {
-            InfinityEssenceMod.LOGGER.debug("CreativeModeTabs rebuild skipped: {}", t.toString());
         }
 
         Map<Item, Integer> orderMap = new HashMap<>();
         LinkedHashSet<Item> survivalItems = new LinkedHashSet<>();
         LinkedHashSet<Item> creativeItems = new LinkedHashSet<>();
+        LinkedHashSet<Item> unrestrictedItems = new LinkedHashSet<>();
         List<CreativeCategory> categories = new ArrayList<>();
         CreativeCategory opCategory = null;
 
         int orderCounter = 0;
         CreativeModeTab ownTab = ModCreativeTabs.ESSENCE_TAB.isPresent() ? ModCreativeTabs.ESSENCE_TAB.get() : null;
 
+        // Walk CreativeModeTabs.allTabs() first (preserves sorted order), then BuiltInRegistries.CREATIVE_MODE_TAB
+        // so sub-tabs hidden by tab-grouper mods (like FarmingTales Creative Tabs) are also discovered & built!
         LinkedHashSet<CreativeModeTab> allCategoryTabs = new LinkedHashSet<>();
         for (CreativeModeTab tab : CreativeModeTabs.allTabs()) {
-            if (tab.getType() == CreativeModeTab.Type.CATEGORY && (!ModConfigs.preventEssenceRecursion || tab != ownTab)) {
+            if (tab.getType() == CreativeModeTab.Type.CATEGORY) {
                 allCategoryTabs.add(tab);
             }
         }
         for (CreativeModeTab tab : BuiltInRegistries.CREATIVE_MODE_TAB) {
-            if (tab.getType() == CreativeModeTab.Type.CATEGORY && (!ModConfigs.preventEssenceRecursion || tab != ownTab)) {
+            if (tab.getType() == CreativeModeTab.Type.CATEGORY) {
                 allCategoryTabs.add(tab);
             }
         }
 
         for (CreativeModeTab tab : allCategoryTabs) {
             ResourceKey<CreativeModeTab> tabKey = BuiltInRegistries.CREATIVE_MODE_TAB.getResourceKey(tab).orElse(null);
-            boolean isOpTab = tabKey != null && tabKey.equals(CreativeModeTabs.OP_BLOCKS);
-            boolean isSpawnEggTab = tabKey != null && tabKey.equals(CreativeModeTabs.SPAWN_EGGS);
+            if (tabKey == null) continue;
+            boolean isOpTab = tabKey.equals(CreativeModeTabs.OP_BLOCKS);
+            boolean isSpawnEggTab = tabKey.equals(CreativeModeTabs.SPAWN_EGGS);
+            boolean isOwnTab = (tab == ownTab);
 
-            Set<Item> tabItemSet = new HashSet<>();
+            if (tab.getDisplayItems().isEmpty() && fallbackParams != null) {
+                try {
+                    tab.buildContents(fallbackParams);
+                } catch (Throwable t) {
+                    InfinityEssenceMod.LOGGER.debug("Tab buildContents skipped for {}: {}", tabKey.location(), t.toString());
+                }
+            }
+
+            LinkedHashSet<Item> orderedTabItems = new LinkedHashSet<>();
             ItemStack fallbackIcon = ItemStack.EMPTY;
 
             for (ItemStack stack : tab.getDisplayItems()) {
@@ -194,7 +223,7 @@ public final class EssenceCatalog {
                 Item item = stack.getItem();
                 if (item == Items.AIR) continue;
 
-                tabItemSet.add(item);
+                orderedTabItems.add(item);
                 if (fallbackIcon.isEmpty()) {
                     fallbackIcon = stack.copyWithCount(1);
                 }
@@ -203,16 +232,45 @@ public final class EssenceCatalog {
                     orderMap.put(item, orderCounter++);
                 }
 
+                // Tier 1 (Unrestricted Creative): EVERY item with zero blacklist or recursion restrictions
+                unrestrictedItems.add(item);
+
+                // Tier 2 (Standard Creative): respects preventEssenceRecursion & filters permanent blacklist below
                 if (!ModConfigs.preventEssenceRecursion || !isOwnModItem(item)) {
                     creativeItems.add(item);
                 }
 
-                if (!isOpTab && !isSpawnEggTab && isVanillaSurvivalObtainable(item)) {
+                // Tier 3 (Survival Ultimate): vanilla survival-obtainable items only
+                if (!isOpTab && !isSpawnEggTab && !isOwnTab && isVanillaSurvivalObtainable(item)) {
                     survivalItems.add(item);
                 }
             }
 
-            if (!tabItemSet.isEmpty() && tabKey != null) {
+            // Ensure all own-mod items (including Fused Bucket & Crystal Block) are browsable inside own tab
+            if (isOwnTab) {
+                Item[] ownAll = {
+                        ModItems.BLANK_ESSENCE_BUCKET.get(),
+                        ModItems.ESSENCE_BUCKET.get(),
+                        ModItems.FUSED_ESSENCE_BUCKET.get(),
+                        ModItems.ULTIMATE_ESSENCE_BUCKET.get(),
+                        ModItems.CREATIVE_ULTIMATE_ESSENCE_BUCKET.get(),
+                        ModBlocks.ESSENCE_CRYSTAL_BLOCK.get().asItem()
+                };
+                for (Item ownItem : ownAll) {
+                    if (ownItem != Items.AIR) {
+                        orderedTabItems.add(ownItem);
+                        if (!orderMap.containsKey(ownItem)) {
+                            orderMap.put(ownItem, orderCounter++);
+                        }
+                        unrestrictedItems.add(ownItem);
+                        if (!ModConfigs.preventEssenceRecursion) {
+                            creativeItems.add(ownItem);
+                        }
+                    }
+                }
+            }
+
+            if (!orderedTabItems.isEmpty()) {
                 ItemStack icon = ItemStack.EMPTY;
                 try {
                     icon = tab.getIconItem().copy();
@@ -221,7 +279,15 @@ public final class EssenceCatalog {
                 if (icon.isEmpty()) {
                     icon = fallbackIcon;
                 }
-                CreativeCategory cat = new CreativeCategory(tabKey.location(), tab.getDisplayName(), icon, Set.copyOf(tabItemSet));
+                List<Item> orderedList = List.copyOf(orderedTabItems);
+                CreativeCategory cat = new CreativeCategory(
+                        tabKey.location(),
+                        tab.getDisplayName(),
+                        icon,
+                        Set.copyOf(orderedList),
+                        orderedList,
+                        tab
+                );
                 if (isOpTab) {
                     opCategory = cat;
                 } else {
@@ -230,40 +296,45 @@ public final class EssenceCatalog {
             }
         }
 
-        if (creativeItems.isEmpty()) {
-            for (Item item : BuiltInRegistries.ITEM) {
-                if (item == Items.AIR) continue;
+        LinkedHashSet<Item> opFallbackOrdered = new LinkedHashSet<>();
+        for (ResourceLocation id : SURVIVAL_UNOBTAINABLE_IDS) {
+            Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(Items.AIR);
+            if (item != Items.AIR) {
                 if (!orderMap.containsKey(item)) {
                     orderMap.put(item, orderCounter++);
                 }
-                if (!ModConfigs.preventEssenceRecursion || !isOwnModItem(item)) {
-                    creativeItems.add(item);
-                }
-                if (isVanillaSurvivalObtainable(item)) {
-                    survivalItems.add(item);
-                }
+                unrestrictedItems.add(item);
+                creativeItems.add(item);
+                opFallbackOrdered.add(item);
             }
-        } else {
-            Set<Item> opFallbackItems = new HashSet<>();
-            for (ResourceLocation id : SURVIVAL_UNOBTAINABLE_IDS) {
-                Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(Items.AIR);
-                if (item != Items.AIR) {
-                    if (!orderMap.containsKey(item)) {
-                        orderMap.put(item, orderCounter++);
-                    }
-                    creativeItems.add(item);
-                    opFallbackItems.add(item);
-                }
+        }
+        if (opCategory == null && !opFallbackOrdered.isEmpty()) {
+            CreativeModeTab opTabRef = BuiltInRegistries.CREATIVE_MODE_TAB.get(CreativeModeTabs.OP_BLOCKS);
+            Component opTitle = opTabRef != null ? opTabRef.getDisplayName() : Component.translatable("itemGroup.op");
+            List<Item> opList = List.copyOf(opFallbackOrdered);
+            opCategory = new CreativeCategory(
+                    CreativeModeTabs.OP_BLOCKS.location(),
+                    opTitle,
+                    new ItemStack(Items.COMMAND_BLOCK),
+                    Set.copyOf(opList),
+                    opList,
+                    opTabRef
+            );
+        }
+
+        // Supplemental scan over BuiltInRegistries.ITEM so ZERO registered items are ever missing
+        boolean survivalWasEmpty = survivalItems.isEmpty();
+        for (Item item : BuiltInRegistries.ITEM) {
+            if (item == Items.AIR) continue;
+            if (!orderMap.containsKey(item)) {
+                orderMap.put(item, orderCounter++);
             }
-            if (opCategory == null && !opFallbackItems.isEmpty()) {
-                CreativeModeTab opTabRef = BuiltInRegistries.CREATIVE_MODE_TAB.get(CreativeModeTabs.OP_BLOCKS);
-                Component opTitle = opTabRef != null ? opTabRef.getDisplayName() : Component.translatable("itemGroup.op");
-                opCategory = new CreativeCategory(
-                        CreativeModeTabs.OP_BLOCKS.location(),
-                        opTitle,
-                        new ItemStack(Items.COMMAND_BLOCK),
-                        Set.copyOf(opFallbackItems)
-                );
+            unrestrictedItems.add(item);
+            if (!ModConfigs.preventEssenceRecursion || !isOwnModItem(item)) {
+                creativeItems.add(item);
+            }
+            if (survivalWasEmpty && isVanillaSurvivalObtainable(item)) {
+                survivalItems.add(item);
             }
         }
 
@@ -288,30 +359,34 @@ public final class EssenceCatalog {
             }
         }
 
+        EssenceEntry scoopEmptyEntry = EssenceEntry.creativeEmptyBucketEntry();
+
         List<EssenceEntry> creativeList = new ArrayList<>(creativeItems.size() + 1);
         Set<ResourceLocation> seenCreative = new HashSet<>();
-        List<EssenceEntry> unrestrictedCreativeList = new ArrayList<>(creativeItems.size() + 1);
-        Set<ResourceLocation> seenUnrestricted = new HashSet<>();
-        EssenceEntry emptyBucketEntry = EssenceEntry.ofItem(new ResourceLocation("minecraft", "bucket"), null);
-        creativeList.add(emptyBucketEntry);
-        seenCreative.add(emptyBucketEntry.canonicalItemId());
-        unrestrictedCreativeList.add(emptyBucketEntry);
-        seenUnrestricted.add(emptyBucketEntry.canonicalItemId());
+        creativeList.add(scoopEmptyEntry);
+        seenCreative.add(scoopEmptyEntry.canonicalItemId());
         for (Item item : creativeItems) {
             EssenceEntry entry = EssenceEntry.fromItem(item, null);
-            ResourceLocation canon = entry.canonicalItemId();
-            if (seenUnrestricted.add(canon)) {
-                unrestrictedCreativeList.add(entry);
-            }
-            if (!isItemPermanentlyBlacklisted(item, entry) && seenCreative.add(canon)) {
+            if (!isItemPermanentlyBlacklisted(item, entry) && seenCreative.add(entry.canonicalItemId())) {
                 creativeList.add(entry);
+            }
+        }
+
+        List<EssenceEntry> unrestrictedList = new ArrayList<>(unrestrictedItems.size() + 1);
+        Set<ResourceLocation> seenUnrestricted = new HashSet<>();
+        unrestrictedList.add(scoopEmptyEntry);
+        seenUnrestricted.add(scoopEmptyEntry.canonicalItemId());
+        for (Item item : unrestrictedItems) {
+            EssenceEntry entry = EssenceEntry.fromItem(item, null);
+            if (seenUnrestricted.add(entry.canonicalItemId())) {
+                unrestrictedList.add(entry);
             }
         }
 
         creativeOrderCache = orderMap;
         survivalCatalogCache = List.copyOf(survivalList);
         creativeCatalogCache = List.copyOf(creativeList);
-        unrestrictedCreativeCatalogCache = List.copyOf(unrestrictedCreativeList);
+        unrestrictedCreativeCatalogCache = List.copyOf(unrestrictedList);
         creativeCategoriesCache = List.copyOf(categories);
         opCategoryCache = opCategory;
     }
@@ -324,7 +399,7 @@ public final class EssenceCatalog {
         if (ModConfigs.isPermanentlyBlacklisted(itemId)) {
             return true;
         }
-        if (item instanceof net.minecraft.world.item.BlockItem blockItem) {
+        if (item instanceof BlockItem blockItem) {
             ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(blockItem.getBlock());
             if (ModConfigs.isPermanentlyBlacklisted(blockId)) {
                 return true;
@@ -344,7 +419,7 @@ public final class EssenceCatalog {
         if (ModConfigs.isBlacklisted(itemId)) return false;
 
         if (EssenceEntry.shouldTreatAsPlaceableBlock(item)) {
-            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(((net.minecraft.world.item.BlockItem) item).getBlock());
+            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(((BlockItem) item).getBlock());
             if (!"minecraft".equals(blockId.getNamespace())) return false;
             if (SURVIVAL_UNOBTAINABLE_IDS.contains(blockId)) return false;
             if (ModConfigs.isBlacklisted(blockId)) return false;
@@ -358,7 +433,7 @@ public final class EssenceCatalog {
         ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
         if (ModConfigs.isBlacklisted(itemId)) return false;
         if (EssenceEntry.shouldTreatAsPlaceableBlock(item)) {
-            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(((net.minecraft.world.item.BlockItem) item).getBlock());
+            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(((BlockItem) item).getBlock());
             if (ModConfigs.isBlacklisted(blockId)) return false;
         }
         return true;
@@ -393,6 +468,7 @@ public final class EssenceCatalog {
         }
         Set<Item> presentItems = new HashSet<>(entries.size());
         for (EssenceEntry entry : entries) {
+            if (entry.isCreativeEmptyMode()) continue;
             Item item = entry.resolveItem();
             if (item != Items.AIR) {
                 presentItems.add(item);
@@ -417,129 +493,100 @@ public final class EssenceCatalog {
             return List.of();
         }
 
-        Set<String> presentModNamespaces = new HashSet<>();
+        if (FarmingTalesTabsCompat.isAvailable()) {
+            return groupByFarmingTales(flat);
+        }
+        return groupByExactNamespace(flat);
+    }
+
+    private static List<TabGroup> groupByFarmingTales(List<CreativeCategory> flat) {
+        Set<String> presentTabIds = new HashSet<>(flat.size());
         for (CreativeCategory cat : flat) {
-            String ns = cat.id().getNamespace();
-            if (!"minecraft".equals(ns)) {
-                presentModNamespaces.add(ns);
-            }
+            presentTabIds.add(cat.id().toString());
         }
 
         List<TabGroup> result = new ArrayList<>();
-        Map<String, List<CreativeCategory>> familyBuckets = new java.util.LinkedHashMap<>();
-        Map<String, Integer> familyResultIndex = new HashMap<>();
+        Map<String, List<CreativeCategory>> rootBuckets = new LinkedHashMap<>();
+        Map<String, Integer> rootResultIndex = new HashMap<>();
 
         for (CreativeCategory cat : flat) {
-            String ns = cat.id().getNamespace();
-            if ("minecraft".equals(ns)) {
-                result.add(new TabGroup(cat, List.of(cat)));
+            String rootId = FarmingTalesTabsCompat.resolveRootId(cat.id());
+            if (rootId == null || !presentTabIds.contains(rootId)) {
+                result.add(new TabGroup(cat, cat.title(), cat.icon(), List.of(cat)));
                 continue;
             }
-
-            String family = resolveModFamilyKey(ns, presentModNamespaces);
-            List<CreativeCategory> groupList = familyBuckets.get(family);
-            if (groupList == null) {
-                groupList = new ArrayList<>();
-                groupList.add(cat);
-                familyBuckets.put(family, groupList);
-                familyResultIndex.put(family, result.size());
+            List<CreativeCategory> subs = rootBuckets.get(rootId);
+            if (subs == null) {
+                subs = new ArrayList<>();
+                subs.add(cat);
+                rootBuckets.put(rootId, subs);
+                rootResultIndex.put(rootId, result.size());
                 result.add(null);
             } else {
-                groupList.add(cat);
+                subs.add(cat);
             }
         }
 
-        for (Map.Entry<String, List<CreativeCategory>> e : familyBuckets.entrySet()) {
-            String family = e.getKey();
+        for (Map.Entry<String, List<CreativeCategory>> e : rootBuckets.entrySet()) {
+            String rootId = e.getKey();
             List<CreativeCategory> subs = e.getValue();
-            int primaryIdx = findPrimaryTabIndex(family, subs);
-            if (primaryIdx > 0) {
-                CreativeCategory primary = subs.remove(primaryIdx);
-                subs.add(0, primary);
-            }
-            result.set(familyResultIndex.get(family), new TabGroup(subs.get(0), List.copyOf(subs)));
+            List<String> order = FarmingTalesTabsCompat.orderForRoot(rootId);
+            subs.sort((a, b) -> {
+                String idA = a.id().toString();
+                String idB = b.id().toString();
+                if (idA.equals(rootId) && !idB.equals(rootId)) return -1;
+                if (idB.equals(rootId) && !idA.equals(rootId)) return 1;
+                int idxA = order.indexOf(idA);
+                int idxB = order.indexOf(idB);
+                if (idxA >= 0 && idxB >= 0) return Integer.compare(idxA, idxB);
+                if (idxA >= 0) return -1;
+                if (idxB >= 0) return 1;
+                return 0;
+            });
+
+            CreativeCategory primary = subs.get(0);
+            Component groupTitle = FarmingTalesTabsCompat.customTitle(primary.tabRef(), primary.title());
+            ItemStack groupIcon = FarmingTalesTabsCompat.customIcon(primary.tabRef(), primary.icon());
+            result.set(rootResultIndex.get(rootId), new TabGroup(primary, groupTitle, groupIcon, List.copyOf(subs)));
         }
         return result;
     }
 
-    private static int findPrimaryTabIndex(String family, List<CreativeCategory> subs) {
-        for (int i = 0; i < subs.size(); i++) {
-            String ns = subs.get(i).id().getNamespace();
-            if (ns.equals(family)) {
-                return i;
+    private static List<TabGroup> groupByExactNamespace(List<CreativeCategory> flat) {
+        List<TabGroup> result = new ArrayList<>();
+        Map<String, List<CreativeCategory>> nsBuckets = new LinkedHashMap<>();
+        Map<String, Integer> nsResultIndex = new HashMap<>();
+
+        for (CreativeCategory cat : flat) {
+            String ns = cat.id().getNamespace();
+            if ("minecraft".equals(ns)) {
+                result.add(new TabGroup(cat, cat.title(), cat.icon(), List.of(cat)));
+                continue;
+            }
+            List<CreativeCategory> subs = nsBuckets.get(ns);
+            if (subs == null) {
+                subs = new ArrayList<>();
+                subs.add(cat);
+                nsBuckets.put(ns, subs);
+                nsResultIndex.put(ns, result.size());
+                result.add(null);
+            } else {
+                subs.add(cat);
             }
         }
-        return 0;
-    }
 
-    private static String resolveModFamilyKey(String ns, Set<String> presentNamespaces) {
-        if (ns.equals("create") || ns.startsWith("create_") || ns.startsWith("create")
-                || ns.equals("railways") || ns.equals("flywheel") || ns.equals("copycats")
-                || ns.equals("bellsandwhistles") || ns.equals("interiors") || ns.equals("tfmg")
-                || ns.equals("sliceanddice") || ns.equals("design_decor")) {
-            return "create";
+        for (Map.Entry<String, List<CreativeCategory>> e : nsBuckets.entrySet()) {
+            List<CreativeCategory> subs = e.getValue();
+            CreativeCategory primary = subs.get(0);
+            result.set(nsResultIndex.get(e.getKey()), new TabGroup(primary, primary.title(), primary.icon(), List.copyOf(subs)));
         }
-        if (ns.equals("farmersdelight") || ns.contains("delight")
-                || ns.equals("brewinandchewin") || ns.equals("farm_and_charm")
-                || ns.equals("bountifulfares") || ns.equals("youkaisfeasts")
-                || ns.equals("youkaishomecoming") || ns.equals("crockpot")
-                || ns.equals("cookingforblockheads") || ns.equals("kaleidoscope_cookery")
-                || ns.equals("kaleidoscope_chinesefood") || ns.equals("kaleidoscope_tavern")
-                || ns.equals("kaleidoscope_world_liquor") || ns.equals("kaleidoscope_grilling")) {
-            return presentNamespaces.contains("farmersdelight") ? "farmersdelight" : "delight_family";
-        }
-        if (ns.equals("refinedstorage") || ns.startsWith("refinedstorage")
-                || ns.equals("rsrequestify") || ns.equals("rsinfinitybooster")
-                || ns.equals("extrastorage") || ns.equals("cabletiers") || ns.equals("rebornstorage")) {
-            return "refinedstorage";
-        }
-        if (ns.startsWith("sophisticated")) {
-            return presentNamespaces.contains("sophisticatedbackpacks") ? "sophisticatedbackpacks" : "sophisticated";
-        }
-        if (ns.startsWith("yuushya")) {
-            return "yuushya";
-        }
-        if (ns.equals("automobility") || ns.equals("riautomobility") || ns.equals("moremobility")) {
-            return "automobility";
-        }
-        if (ns.equals("vinery") || ns.equals("bakery") || ns.equals("brewery") || ns.equals("meadow")
-                || ns.equals("beachparty") || ns.equals("candlelight") || ns.equals("herbalbrews")
-                || ns.equals("bloomingnature") || ns.equals("camping") || ns.startsWith("letsdo")) {
-            return "letsdo_family";
-        }
-        if (ns.equals("ae2") || ns.startsWith("ae2") || ns.equals("appmek") || ns.equals("appbot")
-                || ns.equals("megacells") || ns.equals("expatternprovider") || ns.equals("extendedae")) {
-            return "ae2";
-        }
-        if (ns.equals("mekanism") || ns.startsWith("mekanism")) {
-            return "mekanism";
-        }
-        if (ns.startsWith("mcw")) {
-            return "mcw";
-        }
-        if (ns.startsWith("ftb")) {
-            return "ftb";
-        }
-        if (ns.startsWith("xaero")) {
-            return "xaero";
-        }
-        if (ns.startsWith("kaleidoscope")) {
-            return "kaleidoscope";
-        }
-
-        String bestParent = ns;
-        for (String candidate : presentNamespaces) {
-            if (!candidate.equals(ns) && candidate.length() >= 4
-                    && (ns.startsWith(candidate + "_") || ns.startsWith(candidate))) {
-                if (bestParent.equals(ns) || candidate.length() < bestParent.length()) {
-                    bestParent = candidate;
-                }
-            }
-        }
-        return bestParent;
+        return result;
     }
 
     public static int getCreativeOrderIndex(EssenceEntry entry, @Nullable HolderLookup.Provider registries) {
+        if (entry.isCreativeEmptyMode()) {
+            return -1;
+        }
         ensureBuilt(registries);
         Item item = entry.resolveItem();
         return creativeOrderCache.getOrDefault(item, Integer.MAX_VALUE);
@@ -590,11 +637,10 @@ public final class EssenceCatalog {
     private static List<EssenceEntry> computeSorted(List<EssenceEntry> entries, SortMode mode,
                                                     @Nullable HolderLookup.Provider registries,
                                                     boolean pinEmptyBucketFirst) {
-        ResourceLocation bucketId = new ResourceLocation("minecraft", "bucket");
         EssenceEntry pinnedFirst = null;
         List<EssenceEntry> sorted = new ArrayList<>(entries.size());
         for (EssenceEntry e : entries) {
-            if (pinEmptyBucketFirst && pinnedFirst == null && !e.isBlock() && bucketId.equals(e.id())) {
+            if (pinEmptyBucketFirst && pinnedFirst == null && e.isCreativeEmptyMode()) {
                 pinnedFirst = e;
             } else {
                 sorted.add(e);
@@ -643,5 +689,122 @@ public final class EssenceCatalog {
             sorted.add(0, pinnedFirst);
         }
         return sorted;
+    }
+
+    /**
+     * Optional zero-dependency reflection bridge for FarmingTales Creative Tabs mod
+     * (cn.farmingtales.creativetabs.TabGroups / ExtraTabGroups / FarmingTabIds).
+     */
+    private static final class FarmingTalesTabsCompat {
+        private static boolean initialized = false;
+        private static boolean available = false;
+        private static Map<String, String> rootsByNamespace = Map.of();
+        private static List<String> farmingOrder = List.of();
+        private static final Map<String, List<String>> orderByRoot = new HashMap<>();
+        @Nullable
+        private static Method extraRootForMethod;
+        @Nullable
+        private static Method titleMethod;
+        @Nullable
+        private static Method iconMethod;
+
+        @SuppressWarnings("unchecked")
+        private static void init() {
+            if (initialized) return;
+            initialized = true;
+            try {
+                Class<?> tabGroupsCls = Class.forName("cn.farmingtales.creativetabs.TabGroups");
+                Class<?> extraCls = Class.forName("cn.farmingtales.creativetabs.ExtraTabGroups");
+                Class<?> farmingCls = Class.forName("cn.farmingtales.creativetabs.FarmingTabIds");
+
+                Field rootsField = tabGroupsCls.getDeclaredField("ROOTS");
+                rootsField.setAccessible(true);
+                Object rootsObj = rootsField.get(null);
+                if (rootsObj instanceof Map<?, ?> map) {
+                    rootsByNamespace = (Map<String, String>) map;
+                }
+
+                Field farmingOrderField = farmingCls.getDeclaredField("ORDER");
+                farmingOrderField.setAccessible(true);
+                Object orderObj = farmingOrderField.get(null);
+                if (orderObj instanceof List<?> list) {
+                    farmingOrder = (List<String>) list;
+                    orderByRoot.put("kubejs:tab", farmingOrder);
+                }
+
+                extraRootForMethod = extraCls.getMethod("rootFor", ResourceLocation.class);
+                titleMethod = tabGroupsCls.getMethod("title", CreativeModeTab.class);
+                iconMethod = tabGroupsCls.getMethod("icon", CreativeModeTab.class);
+
+                for (Field f : extraCls.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
+                        f.setAccessible(true);
+                        Object groupObj = f.get(null);
+                        if (groupObj != null && groupObj.getClass().getName().endsWith("ExtraTabGroups$Group")) {
+                            Method rootM = groupObj.getClass().getMethod("root");
+                            Method orderM = groupObj.getClass().getMethod("order");
+                            Object r = rootM.invoke(groupObj);
+                            Object o = orderM.invoke(groupObj);
+                            if (r instanceof String rs && o instanceof List<?> ol) {
+                                orderByRoot.put(rs, (List<String>) ol);
+                            }
+                        }
+                    }
+                }
+                available = true;
+            } catch (Throwable ignored) {
+                available = false;
+            }
+        }
+
+        static boolean isAvailable() {
+            init();
+            return available;
+        }
+
+        @Nullable
+        static String resolveRootId(ResourceLocation tabId) {
+            init();
+            if (!available) return null;
+            String root = rootsByNamespace.get(tabId.getNamespace());
+            if (farmingOrder.contains(tabId.toString())) {
+                root = "kubejs:tab";
+            }
+            if (root == null && extraRootForMethod != null) {
+                try {
+                    Object res = extraRootForMethod.invoke(null, tabId);
+                    if (res instanceof String s) {
+                        root = s;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            return root;
+        }
+
+        static List<String> orderForRoot(String rootId) {
+            init();
+            return orderByRoot.getOrDefault(rootId, List.of());
+        }
+
+        static Component customTitle(@Nullable CreativeModeTab tab, Component fallback) {
+            if (!available || tab == null || titleMethod == null) return fallback;
+            try {
+                Object res = titleMethod.invoke(null, tab);
+                if (res instanceof Component c) return c;
+            } catch (Throwable ignored) {
+            }
+            return fallback;
+        }
+
+        static ItemStack customIcon(@Nullable CreativeModeTab tab, ItemStack fallback) {
+            if (!available || tab == null || iconMethod == null) return fallback;
+            try {
+                Object res = iconMethod.invoke(null, tab);
+                if (res instanceof ItemStack st && !st.isEmpty()) return st.copy();
+            } catch (Throwable ignored) {
+            }
+            return fallback;
+        }
     }
 }

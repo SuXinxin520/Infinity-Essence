@@ -88,6 +88,11 @@ public final class ModItemTags {
         stack.getOrCreateTag().putBoolean(key, value);
     }
 
+    public static boolean hasKey(ItemStack stack, String key) {
+        CompoundTag tag = stack.getTag();
+        return tag != null && tag.contains(key);
+    }
+
     public static List<ResourceLocation> getIdList(ItemStack stack, String key) {
         CompoundTag tag = stack.getTag();
         if (tag == null || !tag.contains(key, Tag.TAG_LIST)) {

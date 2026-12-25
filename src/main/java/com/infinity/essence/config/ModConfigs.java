@@ -245,15 +245,8 @@ public class ModConfigs {
     static {
         // 1. 指令与独立经验机制（顺序：购买 -> 解绑 -> 复制 -> 通用）
         BUILDER.comment(
-                "==========================================",
-                "1. 指令与三套独立经验消耗机制（全部支持热加载）",
-                "购买(/essence 或 /essence buy)、解绑(/essence 或 /essence unbind)、复制(必须输全 /essence copy) 三套次数完全独立，各自可单独选经验机制：",
-                "  MULTIPLY = 倍率递增（初始值 × 倍率^次数，默认翻倍）",
-                "  LINEAR   = 线性递增（初始值 + 步长 × 次数）",
-                "  FIXED    = 每次固定消耗（恒定消耗初始值）",
-                "  FREE     = 免费（不消耗经验）",
-                "单位支持：LEVELS = 经验等级（默认），POINTS = 经验点数",
-                "=========================================="
+                "指令与三套独立经验消耗机制（购买 / 解绑 / 复制次数完全独立，支持热加载）",
+                "模式：MULTIPLY(倍率递增) / LINEAR(线性递增) / FIXED(固定消耗) / FREE(免费)；单位：LEVELS(等级) / POINTS(点数)"
         ).translation("infinity_essence.configuration.commands").push("commands");
 
         // --- 1. 购买 ---
@@ -381,11 +374,8 @@ public class ModConfigs {
         BUILDER.pop();
 
         // 2. 合成、安全边界与数据延续
-        BUILDER.comment(
-                "==========================================",
-                "2. 合成、数据延续与黑白名单设置（支持方块与非方块任意物品，全部支持热加载）",
-                "=========================================="
-        ).translation("infinity_essence.configuration.crafting").push("crafting");
+        BUILDER.comment("合成、数据延续与黑白名单设置（支持方块与非方块任意物品，全部支持热加载）")
+                .translation("infinity_essence.configuration.crafting").push("crafting");
 
         BUILDER.comment("绑定合成设置")
                 .translation("infinity_essence.configuration.crafting_binding")
@@ -481,11 +471,8 @@ public class ModConfigs {
         BUILDER.pop();
 
         // 3. 原液流体与生成机制
-        BUILDER.comment(
-                "==========================================",
-                "3. 原液流体流速、范围与遇水生成机制（全部支持热加载）",
-                "=========================================="
-        ).translation("infinity_essence.configuration.fluid").push("fluid");
+        BUILDER.comment("原液流体流速、蔓延范围与遇水生成机制（全部支持热加载）")
+                .translation("infinity_essence.configuration.fluid").push("fluid");
 
         BUILDER.comment("源头保护与放置行为")
                 .translation("infinity_essence.configuration.fluid_placement")
@@ -559,10 +546,8 @@ public class ModConfigs {
 
         // 4. 玩家接触恢复设置（总开关 + 独立开关 + 按游戏刻）
         BUILDER.comment(
-                "==========================================",
-                "4. 玩家接触恢复设置（含总开关与各分项独立开关，按游戏刻触发，默认每 20 刻；支持热加载）",
-                "所有恢复量均按「当前上限 × 百分比 + 固定值」动态计算，可单独使用或叠加！",
-                "=========================================="
+                "玩家接触原液恢复设置（总开关 + 各项独立开关，默认每 20 刻触发，支持热加载）",
+                "所有恢复量均按「当前上限 × 百分比 + 固定值」动态计算，可单独使用或叠加"
         ).translation("infinity_essence.configuration.player_recovery").push("player_recovery");
 
         ENABLE_PLAYER_RECOVERY = BUILDER
@@ -683,12 +668,8 @@ public class ModConfigs {
         BUILDER.pop();
 
         // 5. 敌对生物处死与掉落设置（按游戏刻）
-        BUILDER.comment(
-                "==========================================",
-                "5. 敌对生物处死与掉落设置（按游戏刻触发，默认每 20 刻；支持热加载）",
-                "仅针对敌对生物生效，绝不伤害友好生物与掉落物。",
-                "=========================================="
-        ).translation("infinity_essence.configuration.hostile").push("hostile");
+        BUILDER.comment("敌对生物处死与掉落倍率设置（默认每 20 刻触发，仅对敌对生物生效，绝不伤害友好生物与掉落物）")
+                .translation("infinity_essence.configuration.hostile").push("hostile");
 
         ENABLE_HOSTILE_EXECUTION = BUILDER
                 .comment("启用原液伤害/处死敌对生物（默认 true）")
@@ -723,11 +704,8 @@ public class ModConfigs {
         BUILDER.pop();
 
         // 6. 融合原液桶设置
-        BUILDER.comment(
-                "==========================================",
-                "6. 融合原液桶与终极融合原液桶设置（支持热加载）",
-                "=========================================="
-        ).translation("infinity_essence.configuration.fused").push("fused");
+        BUILDER.comment("融合原液桶与终极融合原液桶设置（支持热加载）")
+                .translation("infinity_essence.configuration.fused").push("fused");
 
         FUSED_POUR_MODE = BUILDER
                 .comment("融合/终极融合原液桶倒出原液后的处理方式：EMPTY_VESSEL = 变为空融合原液桶，保留全部清单，右键任意原液源头即可重新装满（默认）；AUTO_NEXT = 不变空，自动切换到下一个原液")
@@ -747,11 +725,8 @@ public class ModConfigs {
         BUILDER.pop();
 
         // 7. 视觉与配色主题
-        BUILDER.comment(
-                "==========================================",
-                "7. 视觉与配色主题设置（支持热加载实时刷新画面颜色）",
-                "=========================================="
-        ).translation("infinity_essence.configuration.visual").push("visual");
+        BUILDER.comment("视觉与配色主题设置（支持热加载实时刷新画面颜色）")
+                .translation("infinity_essence.configuration.visual").push("visual");
 
         COLOR_THEME = BUILDER
                 .comment("液体、结晶与物品字体配色主题：SHIMMER = 泰拉瑞亚微光风格（默认）；CREATE_PURPLE = 机械动力创造紫色风格")
@@ -761,12 +736,8 @@ public class ModConfigs {
         BUILDER.pop();
 
         // 8. 专属原液效果
-        BUILDER.comment(
-                "==========================================",
-                "8. 专属原液效果设置（全部支持热加载）",
-                "含：骨粉原液 9×9 灌溉催熟、时钟原液 9×9×9 时间加速、末影珍珠传送、附魔书附魔升级、磁石吸物、牛奶净化、金苹果增益与砂轮拆解。",
-                "=========================================="
-        ).translation("infinity_essence.configuration.special_essence").push("special_essence");
+        BUILDER.comment("专属原液效果设置（含骨粉灌溉催熟、时钟时间加速、末影珍珠传送、附魔书附魔升级、磁石吸物、牛奶净化、金苹果增益与砂轮拆解）")
+                .translation("infinity_essence.configuration.special_essence").push("special_essence");
 
         BUILDER.comment("骨粉原液（灌溉与催熟）")
                 .translation("infinity_essence.configuration.special_bone_meal")
@@ -941,11 +912,8 @@ public class ModConfigs {
         BUILDER.pop();
 
         // 9. 模组联动（置于最后）
-        BUILDER.comment(
-                "==========================================",
-                "9. 机械动力（Create）联动设置（未安装机械动力时自动跳过，全部支持热加载）",
-                "=========================================="
-        ).translation("infinity_essence.configuration.create_compat").push("create_compat");
+        BUILDER.comment("机械动力（Create）联动设置（未安装机械动力时自动跳过，全部支持热加载）")
+                .translation("infinity_essence.configuration.create_compat").push("create_compat");
 
         BUILDER.comment("动力钻头优化")
                 .translation("infinity_essence.configuration.create_drill")

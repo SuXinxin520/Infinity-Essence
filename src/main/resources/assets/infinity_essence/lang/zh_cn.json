@@ -198,7 +198,7 @@
   "infinity_essence.configuration.crafting_binding": "1. 绑定合成",
   "infinity_essence.configuration.requiredItemCount": "绑定所需方块/物品数量",
   "infinity_essence.configuration.preventEssenceRecursion": "禁止套娃",
-  "infinity_essence.configuration.crafting_nbt": "2. 数据延续（NBT 保留）",
+  "infinity_essence.configuration.crafting_nbt": "2. 数据延续",
   "infinity_essence.configuration.preserveBlockNbt": "方块类全局开关",
   "infinity_essence.configuration.preserveNonBlockNbt": "非方块类全局开关",
   "infinity_essence.configuration.preserveNbtWhitelist": "指定保留白名单",
@@ -207,7 +207,7 @@
   "infinity_essence.configuration.enableBlacklist.tooltip": "控制是否启用额外自定义黑名单（仅对「终极融合原液桶（创造）」之外的途径生效）。内置 14 项及含 creative / infinity / Ω / ∞（不区分大小写与语言）的物品属于永久黑名单，无法关闭或移除。",
   "infinity_essence.configuration.blacklistedIds": "自定义黑名单列表",
   "infinity_essence.configuration.blacklistedIds.tooltip": "填写额外禁止绑定与刷取的方块/物品 ID（如 minecraft:obsidian）。自定义黑名单对「终极融合原液桶（创造）」不生效；内置 14 项及含 creative / infinity / Ω / ∞（不区分大小写与语言）的永久黑名单无法移除。",
-  "infinity_essence.configuration.crafting_whitelist": "4. 白名单（生存终极融合桶）",
+  "infinity_essence.configuration.crafting_whitelist": "4. 白名单",
   "infinity_essence.configuration.survivalUltimateWhitelist": "终极融合原液桶（生存）白名单",
   "infinity_essence.configuration.survivalUltimateWhitelist.tooltip": "终极融合原液桶（生存）默认仅包含原版生存可获取物品；可在此填写模组物品/方块 ID 加入其中。黑名单优先级永远高于白名单，任何命中永久黑名单或自定义黑名单的物品均无法加入。",
 
