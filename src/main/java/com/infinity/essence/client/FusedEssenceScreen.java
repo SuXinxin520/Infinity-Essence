@@ -29,8 +29,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -421,7 +423,7 @@ public class FusedEssenceScreen extends Screen {
             }
             List<TabGroup> groups = EssenceCatalog.getGroupedCategoriesForEntries(this.allOrderedEntries, mc.level.registryAccess());
             for (TabGroup group : groups) {
-                tabs.add(new MainTab(false, group.primary().title(), group.primary().icon(), group.subTabs()));
+                tabs.add(new MainTab(false, group.title(), group.icon(), group.subTabs()));
             }
             if (tabs.isEmpty()) {
                 tabs.add(new MainTab(
@@ -516,6 +518,20 @@ public class FusedEssenceScreen extends Screen {
             case SEARCH -> allOrderedEntries;
             case FAVORITES -> {
                 if (favoriteIds.isEmpty()) yield List.of();
+                if (currentSortMode == SortMode.CREATIVE_TAB) {
+                    Map<ResourceLocation, EssenceEntry> byCanon = new HashMap<>(allOrderedEntries.size());
+                    for (EssenceEntry entry : allOrderedEntries) {
+                        byCanon.putIfAbsent(entry.canonicalItemId(), entry);
+                    }
+                    List<EssenceEntry> favs = new ArrayList<>(favoriteIds.size());
+                    for (ResourceLocation favId : favoriteIds) {
+                        EssenceEntry matched = byCanon.get(favId);
+                        if (matched != null) {
+                            favs.add(matched);
+                        }
+                    }
+                    yield favs;
+                }
                 List<EssenceEntry> favs = new ArrayList<>();
                 for (EssenceEntry entry : allOrderedEntries) {
                     if (favoriteIds.contains(entry.canonicalItemId())) {
@@ -524,32 +540,46 @@ public class FusedEssenceScreen extends Screen {
                 }
                 yield favs;
             }
-            case OPERATOR -> {
-                if (opCategory == null) yield List.of();
-                List<EssenceEntry> list = new ArrayList<>();
-                for (EssenceEntry entry : allOrderedEntries) {
-                    if (opCategory.items().contains(entry.resolveItem())) {
-                        list.add(entry);
-                    }
-                }
-                yield list;
-            }
+            case OPERATOR -> opCategory == null ? List.of() : entriesForCategory(opCategory);
             case CATEGORY -> {
                 MainTab mt = getActiveMainTab();
                 if (mt == null || mt.isAll() || mt.subTabs().isEmpty()) {
                     yield allOrderedEntries;
                 }
                 int idx = Mth.clamp(activeSubIndex, 0, mt.subTabs().size() - 1);
-                Set<Item> allowed = mt.subTabs().get(idx).items();
-                List<EssenceEntry> list = new ArrayList<>();
-                for (EssenceEntry entry : allOrderedEntries) {
-                    if (allowed.contains(entry.resolveItem())) {
-                        list.add(entry);
-                    }
-                }
-                yield list;
+                yield entriesForCategory(mt.subTabs().get(idx));
             }
         };
+    }
+
+    private List<EssenceEntry> entriesForCategory(CreativeCategory category) {
+        if (currentSortMode == SortMode.CREATIVE_TAB) {
+            Map<Item, EssenceEntry> byItem = new HashMap<>(allOrderedEntries.size());
+            for (EssenceEntry entry : allOrderedEntries) {
+                if (entry.isCreativeEmptyMode()) continue;
+                Item item = entry.resolveItem();
+                if (item != Items.AIR) {
+                    byItem.putIfAbsent(item, entry);
+                }
+            }
+            List<EssenceEntry> ordered = new ArrayList<>();
+            for (Item item : category.orderedItems()) {
+                EssenceEntry entry = byItem.get(item);
+                if (entry != null) {
+                    ordered.add(entry);
+                }
+            }
+            return ordered;
+        }
+        Set<Item> allowed = category.items();
+        List<EssenceEntry> list = new ArrayList<>();
+        for (EssenceEntry entry : allOrderedEntries) {
+            if (entry.isCreativeEmptyMode()) continue;
+            if (allowed.contains(entry.resolveItem())) {
+                list.add(entry);
+            }
+        }
+        return list;
     }
 
     private Component activeTabTitle() {
@@ -562,7 +592,7 @@ public class FusedEssenceScreen extends Screen {
                 if (mt == null) yield Component.translatable("screen.infinity_essence.fused.tab_all");
                 if (mt.isAll() || mt.subTabs().isEmpty()) yield mt.title();
                 int idx = Mth.clamp(activeSubIndex, 0, mt.subTabs().size() - 1);
-                yield mt.subTabs().get(idx).title();
+                yield (idx == 0) ? mt.title() : mt.subTabs().get(idx).title();
             }
         };
     }
@@ -705,7 +735,7 @@ public class FusedEssenceScreen extends Screen {
                 boolean subActive = (sIdx == activeSubIndex);
                 if (subActive != activePass) continue;
                 CreativeCategory sub = activeMain.subTabs().get(sIdx);
-                drawLeftSubTab(g, row, subActive, sub.icon());
+                drawLeftSubTab(g, row, subActive, sIdx == 0 ? activeMain.icon() : sub.icon());
             }
         }
     }
@@ -914,7 +944,7 @@ public class FusedEssenceScreen extends Screen {
                 int ly = topPos + SIDEBAR_TOP_OFFSET + row * SIDEBAR_TAB_H;
                 if (mouseY >= ly && mouseY < ly + SIDEBAR_TAB_H) {
                     CreativeCategory sub = activeMain.subTabs().get(sIdx);
-                    return List.of(sub.title());
+                    return List.of(sIdx == 0 ? activeMain.title() : sub.title());
                 }
             }
         }

@@ -18,6 +18,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -84,8 +85,7 @@ public class FusedEssenceBucketItem extends BucketItem {
     public boolean isCreativeEmptyBucketEntry(@Nullable EssenceEntry entry) {
         return tier == Tier.ULTIMATE_CREATIVE
                 && entry != null
-                && !entry.isBlock()
-                && VANILLA_BUCKET_ID.equals(entry.id());
+                && entry.isCreativeEmptyMode();
     }
 
     public static ItemStack createFusedBucket(List<EssenceEntry> entries) {
@@ -179,14 +179,28 @@ public class FusedEssenceBucketItem extends BucketItem {
         return null;
     }
 
+    private static Set<ResourceLocation> getDefaultFavoriteIds(ItemStack stack) {
+        if (stack.getItem() instanceof FusedEssenceBucketItem fused && fused.tier == Tier.ULTIMATE_CREATIVE) {
+            LinkedHashSet<ResourceLocation> defaults = new LinkedHashSet<>();
+            defaults.add(EssenceEntry.CREATIVE_EMPTY_BUCKET_ID);
+            defaults.add(BuiltInRegistries.ITEM.getKey(ModItems.BLANK_ESSENCE_BUCKET.get()));
+            defaults.add(BuiltInRegistries.ITEM.getKey(ModItems.ULTIMATE_ESSENCE_BUCKET.get()));
+            defaults.add(BuiltInRegistries.ITEM.getKey(ModItems.CREATIVE_ULTIMATE_ESSENCE_BUCKET.get()));
+            return defaults;
+        }
+        return Set.of();
+    }
+
     public static Set<ResourceLocation> getFavoriteIds(ItemStack stack) {
         List<ResourceLocation> list = stack.get(ModDataComponents.FUSED_FAVORITE_IDS.get());
-        return list == null || list.isEmpty() ? Set.of() : new LinkedHashSet<>(list);
+        if (list == null) {
+            return getDefaultFavoriteIds(stack);
+        }
+        return list.isEmpty() ? Set.of() : new LinkedHashSet<>(list);
     }
 
     public static boolean toggleFavorite(ItemStack stack, ResourceLocation canonicalItemId) {
-        List<ResourceLocation> existing = stack.get(ModDataComponents.FUSED_FAVORITE_IDS.get());
-        List<ResourceLocation> updated = new ArrayList<>(existing != null ? existing : List.of());
+        List<ResourceLocation> updated = new ArrayList<>(getFavoriteIds(stack));
         boolean nowFavorite;
         if (updated.contains(canonicalItemId)) {
             updated.remove(canonicalItemId);

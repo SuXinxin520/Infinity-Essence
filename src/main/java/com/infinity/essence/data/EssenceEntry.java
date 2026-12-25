@@ -1,5 +1,6 @@
 package com.infinity.essence.data;
 
+import com.infinity.essence.InfinityEssenceMod;
 import com.infinity.essence.config.ModConfigs;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -32,6 +33,16 @@ public record EssenceEntry(
         ResourceLocation id,
         Optional<CompoundTag> extraNbt
 ) {
+    public static final ResourceLocation CREATIVE_EMPTY_BUCKET_ID =
+            ResourceLocation.fromNamespaceAndPath(InfinityEssenceMod.MODID, "creative_empty_bucket");
+
+    public static EssenceEntry creativeEmptyBucketEntry() {
+        return new EssenceEntry(false, CREATIVE_EMPTY_BUCKET_ID, Optional.empty());
+    }
+
+    public boolean isCreativeEmptyMode() {
+        return !isBlock && CREATIVE_EMPTY_BUCKET_ID.equals(id);
+    }
     public static final Codec<EssenceEntry> CODEC = RecordCodecBuilder.create(inst -> inst.group(
             Codec.BOOL.fieldOf("is_block").forGetter(EssenceEntry::isBlock),
             ResourceLocation.CODEC.fieldOf("id").forGetter(EssenceEntry::id),
@@ -106,6 +117,9 @@ public record EssenceEntry(
      * Canonical identity key for deduplication across buckets.
      */
     public ResourceLocation canonicalItemId() {
+        if (isCreativeEmptyMode()) {
+            return CREATIVE_EMPTY_BUCKET_ID;
+        }
         Item item = resolveItem();
         if (item != Items.AIR) {
             return BuiltInRegistries.ITEM.getKey(item);
@@ -154,6 +168,9 @@ public record EssenceEntry(
     }
 
     public Item resolveItem() {
+        if (isCreativeEmptyMode()) {
+            return Items.BUCKET;
+        }
         if (isBlock) {
             Block block = BuiltInRegistries.BLOCK.getOptional(id).orElse(Blocks.AIR);
             if (block != Blocks.AIR) {
@@ -167,6 +184,9 @@ public record EssenceEntry(
     }
 
     public ItemStack toDisplayStack(@Nullable HolderLookup.Provider registries) {
+        if (isCreativeEmptyMode()) {
+            return new ItemStack(Items.BUCKET, 1);
+        }
         if (!isBlock && registries != null && ModConfigs.shouldPreserveItemNbt(id) && extraNbt.isPresent()) {
             ItemStack restored = ItemStack.parseOptional(registries, extraNbt.get());
             if (!restored.isEmpty()) {
@@ -179,6 +199,9 @@ public record EssenceEntry(
     }
 
     public Component getDisplayName() {
+        if (isCreativeEmptyMode()) {
+            return Component.translatable("item.infinity_essence.creative_empty_mode");
+        }
         if (isBlock) {
             Block block = BuiltInRegistries.BLOCK.getOptional(id).orElse(Blocks.AIR);
             if (block != Blocks.AIR) {
