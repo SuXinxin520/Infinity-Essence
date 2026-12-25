@@ -261,6 +261,8 @@
 
   "infinity_essence.configuration.fused": "6. Fused Essence Buckets",
   "infinity_essence.configuration.fusedPourMode": "Fused Bucket Pour Mode",
+  "infinity_essence.configuration.tabGroupMode": "Selection GUI Tab Grouping Mode",
+  "infinity_essence.configuration.tabGroupMode.tooltip": "SMART_FAMILY = smart mod-family grouping (default: groups addons & core libraries under their main mod, merges multi-tab mods, pushes small standalone tabs to the end); MODPACK_NATIVE = mirror modpack/vanilla creative tabs; FLAT = flat ungrouped tabs. Hot-reloadable.",
   "infinity_essence.configuration.ultimateMinEntriesPerBucket": "Min Entries Per Bucket for Ultimate (1-1024)",
   "infinity_essence.configuration.ultimateMinEntriesPerBucket.tooltip": "Minimum number of distinct Essences required inside each of the 8 surrounding buckets (default 9, range 1-1024; when set to 1, 8 distinct regular bound Essence Buckets work directly without Fused Buckets).",
   "infinity_essence.configuration.ultimateCenterItem": "Ultimate Recipe Center Catalyst Item",
