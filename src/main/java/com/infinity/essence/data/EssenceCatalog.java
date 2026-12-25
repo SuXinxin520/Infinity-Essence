@@ -493,10 +493,21 @@ public final class EssenceCatalog {
             return List.of();
         }
 
-        if (FarmingTalesTabsCompat.isAvailable()) {
-            return groupByFarmingTales(flat);
+        return switch (ModConfigs.tabGroupMode) {
+            case FLAT -> groupFlat(flat);
+            case MODPACK_NATIVE -> FarmingTalesTabsCompat.isAvailable()
+                    ? groupByFarmingTales(flat)
+                    : groupFlat(flat);
+            case SMART_FAMILY -> groupBySmartFamily(flat);
+        };
+    }
+
+    private static List<TabGroup> groupFlat(List<CreativeCategory> flat) {
+        List<TabGroup> result = new ArrayList<>(flat.size());
+        for (CreativeCategory cat : flat) {
+            result.add(new TabGroup(cat, cat.title(), cat.icon(), List.of(cat)));
         }
-        return groupByExactNamespace(flat);
+        return result;
     }
 
     private static List<TabGroup> groupByFarmingTales(List<CreativeCategory> flat) {
@@ -552,35 +563,336 @@ public final class EssenceCatalog {
         return result;
     }
 
-    private static List<TabGroup> groupByExactNamespace(List<CreativeCategory> flat) {
+    private static List<TabGroup> groupBySmartFamily(List<CreativeCategory> flat) {
         List<TabGroup> result = new ArrayList<>();
-        Map<String, List<CreativeCategory>> nsBuckets = new LinkedHashMap<>();
-        Map<String, Integer> nsResultIndex = new HashMap<>();
+        Map<String, List<CreativeCategory>> familyBuckets = new LinkedHashMap<>();
+        Map<String, Integer> familyResultIndex = new HashMap<>();
 
         for (CreativeCategory cat : flat) {
             String ns = cat.id().getNamespace();
-            if ("minecraft".equals(ns)) {
+            if ("minecraft".equals(ns) || InfinityEssenceMod.MODID.equals(ns)) {
                 result.add(new TabGroup(cat, cat.title(), cat.icon(), List.of(cat)));
                 continue;
             }
-            List<CreativeCategory> subs = nsBuckets.get(ns);
+            String familyKey = resolveSmartFamilyKey(cat.id());
+            List<CreativeCategory> subs = familyBuckets.get(familyKey);
             if (subs == null) {
                 subs = new ArrayList<>();
                 subs.add(cat);
-                nsBuckets.put(ns, subs);
-                nsResultIndex.put(ns, result.size());
+                familyBuckets.put(familyKey, subs);
+                familyResultIndex.put(familyKey, result.size());
                 result.add(null);
             } else {
                 subs.add(cat);
             }
         }
 
-        for (Map.Entry<String, List<CreativeCategory>> e : nsBuckets.entrySet()) {
+        for (Map.Entry<String, List<CreativeCategory>> e : familyBuckets.entrySet()) {
+            String familyKey = e.getKey();
             List<CreativeCategory> subs = e.getValue();
+            if (subs.size() > 1) {
+                subs.sort(Comparator.comparingInt(c -> smartFamilySubTabPriority(familyKey, c)));
+            }
             CreativeCategory primary = subs.get(0);
-            result.set(nsResultIndex.get(e.getKey()), new TabGroup(primary, primary.title(), primary.icon(), List.copyOf(subs)));
+            Component groupTitle = FarmingTalesTabsCompat.customTitle(primary.tabRef(), primary.title());
+            ItemStack groupIcon = FarmingTalesTabsCompat.customIcon(primary.tabRef(), primary.icon());
+            result.set(familyResultIndex.get(familyKey), new TabGroup(primary, groupTitle, groupIcon, List.copyOf(subs)));
         }
+
+        // 4-tier main-tab ordering (stable sort preserves relative order within each tier):
+        // Tier 0: Vanilla minecraft tabs
+        // Tier 1: Own mod tab (infinity_essence)
+        // Tier 2: Mod families (>= 2 sub-tabs) & large standalone content mods (> 12 items)
+        // Tier 3: Small scattered single-tab mods (<= 12 items) pushed to the very end
+        result.sort(Comparator.comparingInt(EssenceCatalog::smartFamilyMainTier));
         return result;
+    }
+
+    private static int smartFamilyMainTier(TabGroup group) {
+        String ns = group.primary().id().getNamespace();
+        if ("minecraft".equals(ns)) return 0;
+        if (InfinityEssenceMod.MODID.equals(ns)) return 1;
+        if (group.subTabs().size() >= 2 || group.primary().items().size() > 12) return 2;
+        return 3;
+    }
+
+    private static String resolveSmartFamilyKey(ResourceLocation tabId) {
+        String ns = tabId.getNamespace();
+
+        if (FarmingTalesTabsCompat.isAvailable()
+                && (FarmingTalesTabsCompat.isFarmingPackTab(tabId)
+                || "farmingtales".equals(ns)
+                || "farmingtales_core".equals(ns))) {
+            return "family:farmingtales_pack";
+        }
+
+        return switch (ns) {
+            case "create", "createaddition", "create_connected", "createdieselgenerators",
+                 "create_central_kitchen", "railways", "cmparallelpipes", "createlazytick",
+                 "createultimine", "copycats", "bellsandwhistles", "interiors", "tfmg",
+                 "sliceanddice", "design_decor", "createbigcannons", "create_enchantment_industry",
+                 "create_sa", "create_confectionery", "create_jetpack", "create_stuff_additions",
+                 "create_things_and_misc", "farmingtales_create_block_display",
+                 "farmingtales_create_basket_wrench_compat", "farmingtales_tavern_create_belt_compat",
+                 "farm_and_charm_automation", "flywheel", "ponder" -> "family:create";
+
+            case "farm_and_charm", "bakery", "farmingtales_bakery_addon", "vinery", "meadow",
+                 "brewery", "herbalbrews", "candlelight", "beachparty", "bloomingnature",
+                 "furniture", "nethervinery", "wildernature", "doapi" -> "family:letsdo";
+
+            case "kaleidoscope_cookery", "kaleidoscope_chinesefood", "kaleidoscope_grilling",
+                 "kaleidoscope_tavern", "kaleidoscope_world_liquor" -> "family:kaleidoscope_food";
+
+            case "kaleidoscope_doll" -> "family:kaleidoscope_doll";
+
+            case "farmersdelight", "displaydelight", "collectorsreap", "youkaisfeasts",
+                 "brewinandchewin", "nethersdelight", "endersdelight", "oceansdelight",
+                 "corn_delight", "culturaldelights", "miners_delight", "chefsdelight" -> "family:farmersdelight";
+
+            case "touhou_little_maid", "maid_restaurant", "maid_kitchen_expansion",
+                 "farmingtales_maid_ordertocook", "fox_trot_brew", "muhc", "solmaid",
+                 "maid_storage_manager" -> "family:touhou_little_maid";
+
+            case "refinedstorage", "refinedstorageaddons", "rsrequestify", "rsinfinitybooster",
+                 "extrastorage", "cabletiers", "rebornstorage", "refinedcooking" -> "family:refinedstorage";
+
+            case "sophisticatedbackpacks", "sophisticatedstorage", "sophisticatedcore" -> "family:sophisticated";
+
+            case "yuushya", "yuushya_modelling" -> "family:yuushya";
+
+            case "automobility", "riautomobility", "moremobility",
+                 "farmingtales_automobility_replant" -> "family:automobility";
+
+            case "cataclysm", "lionfishapi" -> "family:cataclysm";
+
+            case "papercraft_magic_decoration" -> "family:papercraft_manor";
+
+            case "supplementaries", "amendments", "suppsquared", "moonlight" -> "family:supplementaries";
+
+            case "bountifulfares", "bf_blockpack" -> "family:bountifulfares";
+
+            case "immersive_aircraft", "man_of_many_planes" -> "family:immersive_aircraft";
+
+            case "idas", "integrated_cataclysm", "integrated_stronghold",
+                 "integrated_villages", "integrated_api" -> "family:idas";
+
+            case "quark", "quark_oddities", "zeta" -> "family:quark";
+
+            case "ae2", "ae2wtlib", "extendedae", "megacells", "appbot", "appmek",
+                 "advanced_ae", "ae2things", "merequester" -> "family:ae2";
+
+            case "mekanism", "mekanismgenerators", "mekanismtools", "mekanismadditions" -> "family:mekanism";
+
+            default -> {
+                if (ns.startsWith("create_")) yield "family:create";
+                if (ns.contains("delight")) yield "family:farmersdelight";
+                if (ns.startsWith("mcw")) yield "family:macaw";
+                if (ns.startsWith("ftb") || "certain_questing_additions".equals(ns)) yield "family:ftb";
+                if (ns.startsWith("sdm")) yield "family:sdm";
+                yield "ns:" + ns;
+            }
+        };
+    }
+
+    private static int smartFamilySubTabPriority(String familyKey, CreativeCategory cat) {
+        String fullId = cat.id().toString();
+        String ns = cat.id().getNamespace();
+        String path = cat.id().getPath().toLowerCase(Locale.ROOT);
+
+        return switch (familyKey) {
+            case "family:farmingtales_pack" -> {
+                if ("farmingtales_core".equals(ns)) yield 9000;
+                int idx = FarmingTalesTabsCompat.farmingPackIndex(cat.id());
+                yield idx >= 0 ? idx : 500;
+            }
+            case "family:create" -> switch (ns) {
+                case "create" -> "base".equals(path) ? 10 : ("palettes".equals(path) ? 15 : 20);
+                case "createaddition" -> 30;
+                case "create_connected" -> 40;
+                case "createdieselgenerators" -> 50;
+                case "create_central_kitchen" -> 60;
+                case "railways" -> "main".equals(path) ? 70 : ("tracks".equals(path) ? 71 : ("palettes".equals(path) ? 72 : 75));
+                case "cmparallelpipes" -> 80;
+                case "createlazytick" -> 90;
+                case "createultimine" -> 100;
+                case "copycats" -> 110;
+                case "bellsandwhistles" -> 120;
+                case "interiors" -> 130;
+                case "tfmg" -> 140;
+                case "sliceanddice" -> 150;
+                case "design_decor" -> 160;
+                case "farmingtales_create_block_display",
+                     "farmingtales_create_basket_wrench_compat",
+                     "farmingtales_tavern_create_belt_compat",
+                     "farm_and_charm_automation" -> 700;
+                case "flywheel" -> 9000;
+                case "ponder" -> 9010;
+                default -> 500;
+            };
+            case "family:letsdo" -> switch (ns) {
+                case "farm_and_charm" -> 10;
+                case "bakery" -> 20;
+                case "farmingtales_bakery_addon" -> 25;
+                case "vinery" -> 30;
+                case "meadow" -> 40;
+                case "brewery" -> 50;
+                case "herbalbrews" -> 60;
+                case "candlelight" -> 70;
+                case "beachparty" -> 80;
+                case "bloomingnature" -> 90;
+                case "furniture" -> 100;
+                case "nethervinery" -> 110;
+                case "wildernature" -> 120;
+                case "doapi" -> 9000;
+                default -> 500;
+            };
+            case "family:kaleidoscope_food" -> switch (ns) {
+                case "kaleidoscope_cookery" -> 10;
+                case "kaleidoscope_chinesefood" -> 20;
+                case "kaleidoscope_grilling" -> 30;
+                case "kaleidoscope_tavern" -> 40;
+                case "kaleidoscope_world_liquor" -> 50;
+                default -> 500;
+            };
+            case "family:kaleidoscope_doll" -> "kaleidoscope_doll:vanilla_doll".equals(fullId) ? 10 : 20;
+            case "family:farmersdelight" -> switch (ns) {
+                case "farmersdelight" -> 10;
+                case "displaydelight" -> 20;
+                case "collectorsreap" -> 30;
+                case "youkaisfeasts" -> 40;
+                case "brewinandchewin" -> 50;
+                default -> 100;
+            };
+            case "family:touhou_little_maid" -> switch (ns) {
+                case "touhou_little_maid" -> 10;
+                case "maid_restaurant" -> 20;
+                case "maid_kitchen_expansion" -> 30;
+                case "farmingtales_maid_ordertocook" -> 40;
+                case "fox_trot_brew" -> 50;
+                case "muhc" -> 60;
+                case "solmaid" -> 70;
+                case "maid_storage_manager" -> 80;
+                default -> 500;
+            };
+            case "family:refinedstorage" -> switch (ns) {
+                case "refinedstorage" -> "general".equals(path) ? 10 : 15;
+                case "refinedstorageaddons" -> 20;
+                case "rsrequestify" -> 30;
+                case "rsinfinitybooster" -> 40;
+                case "extrastorage" -> 50;
+                case "cabletiers" -> 60;
+                case "rebornstorage" -> 70;
+                case "refinedcooking" -> 80;
+                default -> 500;
+            };
+            case "family:sophisticated" -> switch (ns) {
+                case "sophisticatedbackpacks" -> 10;
+                case "sophisticatedstorage" -> 20;
+                case "sophisticatedcore" -> 9000;
+                default -> 500;
+            };
+            case "family:yuushya" -> switch (ns) {
+                case "yuushya" -> "item".equals(path) ? 10 : 20;
+                case "yuushya_modelling" -> 30;
+                default -> 500;
+            };
+            case "family:automobility" -> switch (ns) {
+                case "automobility" -> "automobility".equals(path) ? 10 : ("automobility_prefabs".equals(path) ? 20 : 25);
+                case "riautomobility" -> "components".equals(path) ? 30 : ("custom_components".equals(path) ? 35 : 40);
+                case "moremobility" -> 50;
+                case "farmingtales_automobility_replant" -> 60;
+                default -> 500;
+            };
+            case "family:macaw" -> switch (ns) {
+                case "mcwwindows" -> 10;
+                case "mcwstairs" -> 20;
+                case "mcwfences" -> 30;
+                case "mcwdoors" -> 40;
+                case "mcwroofs" -> 50;
+                case "mcwbridges" -> 60;
+                case "mcwlights" -> 70;
+                case "mcwfurnitures" -> 80;
+                case "mcwtrpdoors" -> 90;
+                case "mcwpaths" -> 100;
+                case "mcwpaintings" -> 110;
+                default -> 200;
+            };
+            case "family:cataclysm" -> {
+                if ("lionfishapi".equals(ns)) yield 9000;
+                if (path.contains("item")) yield 10;
+                if (path.contains("block")) yield 20;
+                yield 30;
+            }
+            case "family:papercraft_manor" -> switch (path) {
+                case "manor_main" -> 10;
+                case "manor_food" -> 20;
+                case "manor_decoration" -> 30;
+                default -> 50;
+            };
+            case "family:supplementaries" -> switch (ns) {
+                case "supplementaries" -> 10;
+                case "amendments" -> 20;
+                case "suppsquared" -> 30;
+                case "moonlight" -> 9000;
+                default -> 500;
+            };
+            case "family:bountifulfares" -> "bountifulfares".equals(ns) ? 10 : 20;
+            case "family:immersive_aircraft" -> "immersive_aircraft".equals(ns) ? 10 : 20;
+            case "family:ftb" -> switch (ns) {
+                case "ftbquests" -> 10;
+                case "ftbchunks" -> 20;
+                case "ftbteams" -> 30;
+                case "ftbultimine" -> 40;
+                case "certain_questing_additions" -> 50;
+                case "ftblibrary" -> 9000;
+                default -> 100;
+            };
+            case "family:sdm" -> switch (ns) {
+                case "sdmshoprework" -> 10;
+                case "sdm_economy" -> 20;
+                case "sdm_villager_trades" -> 30;
+                case "sdm_ui_lib" -> 8900;
+                case "sdmcore" -> 9000;
+                default -> 100;
+            };
+            case "family:idas" -> switch (ns) {
+                case "idas" -> 10;
+                case "integrated_cataclysm" -> 20;
+                case "integrated_stronghold" -> 30;
+                case "integrated_villages" -> 40;
+                case "integrated_api" -> 9000;
+                default -> 100;
+            };
+            case "family:quark" -> switch (ns) {
+                case "quark" -> 10;
+                case "quark_oddities" -> 20;
+                case "zeta" -> 9000;
+                default -> 100;
+            };
+            case "family:ae2" -> switch (ns) {
+                case "ae2" -> 10;
+                case "ae2wtlib" -> 20;
+                case "extendedae" -> 30;
+                case "megacells" -> 40;
+                case "appbot" -> 50;
+                case "appmek" -> 60;
+                case "advanced_ae" -> 70;
+                default -> 100;
+            };
+            case "family:mekanism" -> switch (ns) {
+                case "mekanism" -> 10;
+                case "mekanismgenerators" -> 20;
+                case "mekanismtools" -> 30;
+                case "mekanismadditions" -> 40;
+                default -> 100;
+            };
+            default -> {
+                if (path.contains("core") || path.contains("api") || path.contains("lib")) yield 9000;
+                if (path.contains("main") || path.contains("base") || path.contains("general") || path.contains("item")) yield 10;
+                if (path.contains("block")) yield 20;
+                yield 50;
+            }
+        };
     }
 
     public static int getCreativeOrderIndex(EssenceEntry entry, @Nullable HolderLookup.Provider registries) {
@@ -760,6 +1072,16 @@ public final class EssenceCatalog {
         static boolean isAvailable() {
             init();
             return available;
+        }
+
+        static boolean isFarmingPackTab(ResourceLocation tabId) {
+            init();
+            return available && farmingOrder.contains(tabId.toString());
+        }
+
+        static int farmingPackIndex(ResourceLocation tabId) {
+            init();
+            return available ? farmingOrder.indexOf(tabId.toString()) : -1;
         }
 
         @Nullable

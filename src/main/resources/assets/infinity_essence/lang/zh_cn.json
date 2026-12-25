@@ -261,6 +261,8 @@
 
   "infinity_essence.configuration.fused": "6. 融合原液桶设置",
   "infinity_essence.configuration.fusedPourMode": "融合桶倒出后行为",
+  "infinity_essence.configuration.tabGroupMode": "融合界面标签分组模式",
+  "infinity_essence.configuration.tabGroupMode.tooltip": "SMART_FAMILY = 智能血缘家族分组（默认：自动合并主模组与附属/前置库，同模组多标签合并，零散小标签后置）；MODPACK_NATIVE = 与原版/整合包创造栏一致；FLAT = 完全平铺不折叠。支持热加载。",
   "infinity_essence.configuration.ultimateMinEntriesPerBucket": "终极融合桶单桶最少融合数（1~1024）",
   "infinity_essence.configuration.ultimateMinEntriesPerBucket.tooltip": "合成「终极融合原液桶」时，四周 8 个桶各自至少需要包含的不同原液数量（默认 9，范围 1~1024；设为 1 时无需融合桶，直接放 8 个不相同的已绑定原液桶即可合成）。",
   "infinity_essence.configuration.ultimateCenterItem": "终极融合桶中心催化物品",

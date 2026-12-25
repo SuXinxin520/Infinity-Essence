@@ -77,6 +77,18 @@ public class ModConfigs {
     }
 
     /**
+     * 融合原液桶界面标签分组模式：
+     * - SMART_FAMILY:   智能血缘家族分组（默认：自动合并主模组与附属/前置库，同模组多标签合并，零散小标签后置）
+     * - MODPACK_NATIVE: 与原版/整合包创造栏原生分组完全一致
+     * - FLAT:           完全平铺，不折叠子标签
+     */
+    public enum TabGroupMode {
+        SMART_FAMILY,
+        MODPACK_NATIVE,
+        FLAT
+    }
+
+    /**
      * 机械动力水车数值模式：
      * - MULTIPLY: 按原版机械动力水车的倍率计算（默认 4.0 倍）
      * - FIXED:    使用下方指定的固定数值（小水车 / 大型水车可分别设置）
@@ -189,6 +201,7 @@ public class ModConfigs {
 
     // ==================== 6. 融合原液桶设置 ====================
     private static final ForgeConfigSpec.EnumValue<FusedPourMode> FUSED_POUR_MODE;
+    private static final ForgeConfigSpec.EnumValue<TabGroupMode> TAB_GROUP_MODE;
     private static final ForgeConfigSpec.IntValue ULTIMATE_MIN_ENTRIES_PER_BUCKET;
     private static final ForgeConfigSpec.ConfigValue<String> ULTIMATE_CENTER_ITEM;
 
@@ -712,6 +725,11 @@ public class ModConfigs {
                 .translation("infinity_essence.configuration.fusedPourMode")
                 .defineEnum("fusedPourMode", FusedPourMode.EMPTY_VESSEL);
 
+        TAB_GROUP_MODE = BUILDER
+                .comment("融合原液桶界面标签分组模式：SMART_FAMILY = 智能血缘家族分组（默认：自动合并主模组与附属/前置库，同模组多标签合并，零散小标签后置）；MODPACK_NATIVE = 与原版/整合包创造栏原生分组一致；FLAT = 完全平铺不折叠。支持热加载。")
+                .translation("infinity_essence.configuration.tabGroupMode")
+                .defineEnum("tabGroupMode", TabGroupMode.SMART_FAMILY);
+
         ULTIMATE_MIN_ENTRIES_PER_BUCKET = BUILDER
                 .comment("合成「终极融合原液桶」时，四周 8 个桶中每个桶至少需要包含的物品种类数（默认 9，范围 1~1024；设为 1 时无需融合桶，直接放 8 个不相同的已绑定原液桶即可合成）")
                 .translation("infinity_essence.configuration.ultimateMinEntriesPerBucket")
@@ -1101,6 +1119,7 @@ public class ModConfigs {
     public static int hostileDropMultiplier = 2;
 
     public static FusedPourMode fusedPourMode = FusedPourMode.EMPTY_VESSEL;
+    public static TabGroupMode tabGroupMode = TabGroupMode.SMART_FAMILY;
     public static int ultimateMinEntriesPerBucket = 9;
     public static String ultimateCenterItemSpec = "minecraft:nether_star";
     @Nullable
@@ -1232,6 +1251,7 @@ public class ModConfigs {
         hostileDropMultiplier = Math.max(0, Math.min(256, HOSTILE_DROP_MULTIPLIER.get()));
 
         fusedPourMode = FUSED_POUR_MODE.get();
+        tabGroupMode = TAB_GROUP_MODE.get();
         ultimateMinEntriesPerBucket = Math.max(1, Math.min(1024, ULTIMATE_MIN_ENTRIES_PER_BUCKET.get()));
         parseUltimateCenterItem(ULTIMATE_CENTER_ITEM.get());
 
